@@ -20,4 +20,4 @@ Formato: fecha · tipo (Entrega / Decisión / Hallazgo / Pendiente) · detalle.
 - **Pendiente** · Visita de diagnóstico el lunes 08/12/2026 (guía en `visitas/`).
 - **Pendiente** · Logo en vector (AI, SVG, PDF o PNG grande) y códigos de color oficiales.
 - **Pendiente** · Datos de máquinas (cantidad, modelo, velocidad, ancho útil).
-- **Pendiente** · Decidir visibilidad: este repositorio es público y contiene material de uso interno del cliente.
+- **Decisión** · El cliente confirma que los datos manejados son públicos: el expediente vive en el repositorio Mando-app.

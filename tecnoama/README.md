@@ -17,4 +17,4 @@ Carpeta de trabajo del proyecto de sistematización de TECNOAMA. Aquí se guarda
 
 **Convención de nombres:** `AAAA-MM-DD_descripcion.ext`. Todo archivo nuevo se anota en la bitácora.
 
-> Confidencialidad: varios documentos son de uso interno del cliente. Ver nota en la bitácora sobre la visibilidad del repositorio.
+> Visibilidad: repositorio público por decisión del 06/12/2026 (datos del cliente declarados públicos).
