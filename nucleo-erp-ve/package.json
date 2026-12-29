@@ -1,0 +1,13 @@
+{
+  "name": "nucleo-erp-ve",
+  "version": "1.0.0",
+  "description": "ERP PWA Modular Multi-Tenant para Venezuela con Facturación Digital SENIAT (PA SNAT/2026/00093), Contabilidad VEN-NIF automática y MCP Server",
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-transform-types tests/e2e-flow.test.ts",
+    "demo": "node --experimental-transform-types src/index.ts"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
