@@ -64,14 +64,16 @@
         <option value="treasury">7. Tesorería, Caja Ciega & FX (M5)</option>
         <option value="accounting">8. Contabilidad VEN-NIF & Libros (M6)</option>
         <option value="payroll">9. Talento Humano & Nómina LOTTT (M7)</option>
-        <option value="mcp">10. Copiloto IA + MCP & Auditoría (M8/M9)</option>
+        <option value="shifts">10. Turnos & Asistencia LOTTT (Enterprise)</option>
+        <option value="ops">11. Tareas/SLA & Aprobaciones (Enterprise)</option>
+        <option value="mcp">12. Copiloto IA + MCP & Auditoría (M8/M9)</option>
       </select>
     </div>
 
     <!-- MAIN SHELL: SIDEBAR + WORKSPACE -->
     <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
 
-      <!-- DESKTOP SIDEBAR (ALL 10 MODULES VISIBLE) -->
+      <!-- DESKTOP SIDEBAR (ALL 12 MODULES VISIBLE) -->
       <aside class="hidden md:block md:col-span-3 lg:col-span-2 bg-[var(--card)] border border-[var(--border)] rounded-xl p-2 space-y-1 text-xs">
         <div class="px-2 py-1 text-[var(--muted-foreground)] font-semibold uppercase">Dirección</div>
         <button data-tab="dashboard" class="nav-btn w-full text-left px-2.5 py-2 rounded-lg font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">0. Panel Ejecutivo</button>
@@ -89,8 +91,10 @@
         <button data-tab="accounting" class="nav-btn w-full text-left px-2.5 py-2 rounded-lg hover:opacity-80">8. Contabilidad VEN-NIF</button>
         <button data-tab="payroll" class="nav-btn w-full text-left px-2.5 py-2 rounded-lg hover:opacity-80">9. Nómina LOTTT</button>
 
-        <div class="px-2 pt-2 pb-1 text-[var(--muted-foreground)] font-semibold uppercase">Inteligencia</div>
-        <button data-tab="mcp" class="nav-btn w-full text-left px-2.5 py-2 rounded-lg hover:opacity-80">10. IA/MCP & Auditoría</button>
+        <div class="px-2 pt-2 pb-1 text-[var(--muted-foreground)] font-semibold uppercase">Enterprise 20+</div>
+        <button data-tab="shifts" class="nav-btn w-full text-left px-2.5 py-2 rounded-lg hover:opacity-80">10. Turnos & Asistencia</button>
+        <button data-tab="ops" class="nav-btn w-full text-left px-2.5 py-2 rounded-lg hover:opacity-80">11. Tareas/SLA & Aprob.</button>
+        <button data-tab="mcp" class="nav-btn w-full text-left px-2.5 py-2 rounded-lg hover:opacity-80">12. IA/MCP & Auditoría</button>
       </aside>
 
       <!-- MAIN CONTENT AREA -->
@@ -452,13 +456,77 @@
           </div>
         </section>
 
-        <!-- ==================== 10. COPILOTO IA + MCP & AUDITORÍA ==================== -->
+        <!-- ==================== 10. TURNOS & ASISTENCIA LOTTT (ENTERPRISE) ==================== -->
+        <section id="tab-shifts" class="tab-panel hidden space-y-3">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+              <div>
+                <h2 class="text-sm font-bold">Módulo 10 (Enterprise) · Turnos Rotativos, Fichaje QR/GPS & Recargos LOTTT</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">Al fichar entrada genera el checklist del rol (M11). Al cerrar turno calcula Bono Nocturno (+30%), Horas Extras (+50%) y Feriados (+150%) directo a Nómina (M7).</p>
+              </div>
+              <div class="text-xs font-mono px-2.5 py-1 rounded bg-[var(--background)] border border-[var(--border)]">
+                Recargos LOTTT acum. a Nómina: <strong id="lotttAccruedBadge" class="text-[var(--primary)]">Bs. 0,00</strong>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                    <th class="py-2 pr-2">Empleado</th><th class="py-2 pr-2">Rol / Centro Costo</th><th class="py-2 pr-2">Turno</th>
+                    <th class="py-2 pr-2">Estado</th><th class="py-2 pr-2 text-right">Recargos LOTTT</th><th class="py-2 text-right">Acciones PWA</th>
+                  </tr>
+                </thead>
+                <tbody id="shiftsTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 11. TAREAS/SLA & APROBACIONES JERÁRQUICAS (ENTERPRISE) ==================== -->
+        <section id="tab-ops" class="tab-panel hidden space-y-3">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+            <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+              <h2 class="text-sm font-bold">Módulo 11 · Tareas por Rol, Hand-offs entre Áreas y Escalado SLA</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">Al emitir una factura en POS se crea automáticamente una tarea de Picking en Almacén; al completarla con evidencia, encadena Delivery.</p>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                      <th class="py-1.5 pr-2">ID</th><th class="py-1.5 pr-2">Actividad</th><th class="py-1.5 pr-2">Rol</th>
+                      <th class="py-1.5 pr-2">Estado</th><th class="py-1.5 text-right">Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tasksTable"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2.5 text-xs">
+              <h3 class="text-sm font-bold">Motor de Aprobaciones Jerárquicas</h3>
+              <p class="text-[var(--muted-foreground)]">Reglas automáticas: &lt;$200 Supervisor · $200–$1.000 Gerente Admin · &gt;$1.000 o Nota de Crédito → Director.</p>
+              <div class="grid grid-cols-2 gap-2">
+                <select id="aprType" class="bg-[var(--background)] border border-[var(--border)] rounded px-2 py-1.5">
+                  <option value="PURCHASE">Orden de Compra</option>
+                  <option value="CREDIT_NOTE">Nota de Crédito</option>
+                  <option value="POS_DISCOUNT">Descuento &gt;5%</option>
+                </select>
+                <input id="aprAmount" type="number" value="1250" placeholder="Monto USD" class="bg-[var(--background)] border border-[var(--border)] rounded px-2 py-1.5 font-mono" />
+              </div>
+              <button id="requestApprovalBtn" class="w-full py-2 rounded-lg font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">Solicitar Aprobación Jerárquica</button>
+              <div id="approvalsList" class="space-y-1.5 pt-1"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 12. COPILOTO IA + MCP & AUDITORÍA ==================== -->
         <section id="tab-mcp" class="tab-panel hidden grid grid-cols-1 lg:grid-cols-12 gap-3">
-          <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2.5 text-xs">
-            <h2 class="text-sm font-bold">Módulo 8 · Herramientas MCP (Copiloto IA)</h2>
-            <button data-mcp="audit_seniat" class="mcp-btn w-full text-left p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)]"><strong>auditar_cumplimiento_seniat()</strong><div class="text-[var(--muted-foreground)]">Revisa correlativos, N° control y cuadre VEN-NIF.</div></button>
-            <button data-mcp="stock_alerts" class="mcp-btn w-full text-left p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)]"><strong>analizar_quiebre_inventario()</strong><div class="text-[var(--muted-foreground)]">Detecta SKUs bajo stock mínimo y sugiere compra.</div></button>
-            <button data-mcp="profit_fx" class="mcp-btn w-full text-left p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)]"><strong>calcular_utilidad_y_diferencial()</strong><div class="text-[var(--muted-foreground)]">Cruza P&G, Kardex, Nómina y Diferencial Cambiario.</div></button>
+          <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2 text-xs">
+            <h2 class="text-sm font-bold">Módulo 8 · Herramientas MCP (Core + Enterprise)</h2>
+            <button data-mcp="daily_brief" class="mcp-btn w-full text-left p-2 rounded-lg border border-[var(--border)] bg-[var(--background)]"><strong>parte_diario_gerencia()</strong><div class="text-[var(--muted-foreground)]">Asistencia, tareas SLA, aprobaciones y cuadre VEN-NIF.</div></button>
+            <button data-mcp="replace_shift" class="mcp-btn w-full text-left p-2 rounded-lg border border-[var(--border)] bg-[var(--background)]"><strong>reasignar_turno_ausente()</strong><div class="text-[var(--muted-foreground)]">Sugiere suplente del mismo rol sin generar horas extras.</div></button>
+            <button data-mcp="audit_seniat" class="mcp-btn w-full text-left p-2 rounded-lg border border-[var(--border)] bg-[var(--background)]"><strong>auditar_cumplimiento_seniat()</strong><div class="text-[var(--muted-foreground)]">Revisa correlativos, N° control y cuadre VEN-NIF.</div></button>
+            <button data-mcp="stock_alerts" class="mcp-btn w-full text-left p-2 rounded-lg border border-[var(--border)] bg-[var(--background)]"><strong>analizar_quiebre_inventario()</strong><div class="text-[var(--muted-foreground)]">Detecta SKUs bajo stock mínimo y sugiere compra.</div></button>
+            <button data-mcp="profit_fx" class="mcp-btn w-full text-left p-2 rounded-lg border border-[var(--border)] bg-[var(--background)]"><strong>calcular_utilidad_y_diferencial()</strong><div class="text-[var(--muted-foreground)]">Cruza P&G, Kardex, Nómina y Diferencial Cambiario.</div></button>
             <div id="mcpOutput" class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1">Selecciona una herramienta MCP.</div>
           </div>
 
@@ -523,13 +591,23 @@
         { type: 'SUPPLIER', rif: 'J-30998877-2', name: 'Importadora Mayorista Zulia, C.A.', phone: '0424-7770011' }
       ],
       employees: [
-        { name: 'María González', role: 'Administradora', baseVes: 6500, cestaVes: 2100 },
-        { name: 'Luis Rodríguez', role: 'Cajero POS', baseVes: 4500, cestaVes: 2100 },
-        { name: 'Ana Martínez', role: 'Almacenista', baseVes: 4200, cestaVes: 2100 }
+        { id: 'EMP-01', name: 'María González', role: 'ADMINISTRADORA', cc: 'SUC-CCS-01', hourlyVes: 55, baseVes: 6500, cestaVes: 2100 },
+        { id: 'EMP-02', name: 'Luis Rodríguez', role: 'CAJERO', cc: 'SUC-CCS-01', hourlyVes: 40, baseVes: 4500, cestaVes: 2100 },
+        { id: 'EMP-03', name: 'Ana Martínez', role: 'ALMACENISTA', cc: 'DEP-ALM', hourlyVes: 38, baseVes: 4200, cestaVes: 2100 },
+        { id: 'EMP-04', name: 'Pedro Suárez (Suplente)', role: 'CAJERO', cc: 'SUC-CCS-01', hourlyVes: 40, baseVes: 4500, cestaVes: 2100 }
       ],
+      shifts: [
+        { id: 'SHF-01', empId: 'EMP-02', name: 'Luis Rodríguez', role: 'CAJERO', cc: 'SUC-CCS-01', type: 'NOCTURNO', status: 'PROGRAMADO', surchargeVes: 0 },
+        { id: 'SHF-02', empId: 'EMP-03', name: 'Ana Martínez', role: 'ALMACENISTA', cc: 'DEP-ALM', type: 'DIURNO', status: 'PROGRAMADO', surchargeVes: 0 },
+        { id: 'SHF-03', empId: 'EMP-01', name: 'María González', role: 'ADMINISTRADORA', cc: 'SUC-CCS-01', type: 'DIURNO', status: 'ACTIVO', surchargeVes: 0 }
+      ],
+      tasks: [],
+      approvals: [],
+      accruedSurchargesVes: 0,
+      accruedCommissionsVes: 0,
       balances: { bankVes: 0, cashUsd: 0, cxcUsd: 0, cxpUsd: 0, fxDiffVes: 0 },
       pl: { revVes: 0, cogsVes: 0, opexVes: 0 },
-      seqInvoice: 1, seqControl: 1420, seqDelivery: 1, seqRetention: 1, seqJournal: 1, eventsCount: 0
+      seqInvoice: 1, seqControl: 1420, seqDelivery: 1, seqRetention: 1, seqJournal: 1, seqTask: 1, seqApr: 1, eventsCount: 0
     };
 
     const fmtUsd = (n) => '$' + Number(n || 0).toFixed(2);
@@ -648,7 +726,9 @@
           { account: '5.1.01 Costo de Venta', debe: doc.costVes, haber: 0 },
           { account: '1.1.04 Inventario', debe: 0, haber: doc.costVes }
         ]);
-        emitEvent('M2→M1→M3→M5→M6', `Factura ${docNo} (${controlNo}) sincronizada en Inventario, Tesorería y VEN-NIF.`);
+        // Hand-off automático M2 → M11 (Picking en Almacén con SLA 30m)
+        state.tasks.unshift({ id: `TSK-${String(state.seqTask++).padStart(3,'0')}`, cat: 'PICKING_HANDOFF', title: `Picking y despacho ${docNo}`, role: 'ALMACENISTA', ref: docNo, status: 'PENDIENTE' });
+        emitEvent('M2→M1→M3→M5→M6→M11', `Factura ${docNo} (${controlNo}) sincronizada + Tarea Picking creada en Almacén.`);
       } else {
         emitEvent('M2→M1', `Nota de Entrega ${docNo} emitida (descuenta stock sin IVA).`);
       }
@@ -733,28 +813,88 @@
       const origVes = item.amountUsd * item.originRate, todayVes = item.amountUsd * state.bcvRate, fxDiff = todayVes - origVes;
       state.balances.cxcUsd = Math.max(0, state.balances.cxcUsd - item.amountUsd);
       state.balances.bankVes += todayVes; state.balances.fxDiffVes += fxDiff;
+      const commVes = todayVes * 0.02; // 2% comisión solo sobre venta cobrada
+      state.accruedCommissionsVes += commVes;
       const entries = [{ account: '1.1.01 Banco Bs', debe: todayVes, haber: 0 }, { account: '1.1.03 CxC Clientes', debe: 0, haber: origVes }];
       if (fxDiff > 0) entries.push({ account: '4.2.01 Ganancia Dif. Cambiario', debe: 0, haber: fxDiff });
       else if (fxDiff < 0) entries.push({ account: '5.2.01 Pérdida Dif. Cambiario', debe: Math.abs(fxDiff), haber: 0 });
       postJournal(`Cobro CxC ${item.docNo} + FX`, entries);
-      emitEvent('M5→M6', `Cobro CxC ${item.docNo} → Diferencial Cambiario: ${fmtVes(fxDiff)}`);
+      emitEvent('M5→M6→M7', `Cobro CxC ${item.docNo} → Dif. FX: ${fmtVes(fxDiff)} + Comisión 2% (${fmtVes(commVes)}) a Nómina.`);
       renderAll();
     }
 
     function runPayroll() {
       const base = state.employees.reduce((s,e)=>s+e.baseVes,0);
       const cesta = state.employees.reduce((s,e)=>s+e.cestaVes,0);
-      const ded = base * 0.055; // SSO 4% + RPE 0.5% + FAOV 1%
-      const net = base - ded + cesta;
-      state.pl.opexVes += base + cesta;
+      const sur = state.accruedSurchargesVes;
+      const comm = state.accruedCommissionsVes;
+      const taxable = base + sur + comm;
+      const ded = taxable * 0.055; // SSO 4% + RPE 0.5% + FAOV 1%
+      const net = taxable - ded + cesta;
+      state.pl.opexVes += taxable + cesta;
       state.balances.bankVes -= net;
-      postJournal('Nómina Mensual LOTTT', [
+      postJournal('Nómina LOTTT + Recargos + Comisiones', [
         { account: '6.1.01 Gasto Sueldos LOTTT', debe: base, haber: 0 },
+        { account: '6.1.03 Recargos LOTTT (Extras/Noct.)', debe: sur, haber: 0 },
+        { account: '6.1.04 Comisiones Ventas Cobradas', debe: comm, haber: 0 },
         { account: '6.1.02 Gasto Cestaticket', debe: cesta, haber: 0 },
         { account: '2.1.05 Ret. Ley (SSO/RPE/FAOV)', debe: 0, haber: ded },
         { account: '1.1.01 Banco Bs (Pago Nómina)', debe: 0, haber: net }
       ]);
-      emitEvent('M7→M5→M6', `Nómina LOTTT procesada (Neto ${fmtVes(net)}, Retenciones Ley ${fmtVes(ded)}).`);
+      state.accruedSurchargesVes = 0; state.accruedCommissionsVes = 0;
+      emitEvent('M7→M5→M6', `Nómina LOTTT procesada (Neto ${fmtVes(net)}, Recargos ${fmtVes(sur)}, Comisiones ${fmtVes(comm)}).`);
+      renderAll();
+    }
+
+    // ==================== ENTERPRISE M10 & M11 FUNCTIONS ====================
+    function checkInShift(idx) {
+      const sh = state.shifts[idx];
+      if (!sh || sh.status !== 'PROGRAMADO') return;
+      sh.status = 'ACTIVO';
+      const title = sh.role === 'ALMACENISTA' ? 'Conteo cíclico ciego ABC (10 SKUs críticos)' : 'Checklist apertura de caja + validar tasa BCV';
+      state.tasks.unshift({ id: `TSK-${String(state.seqTask++).padStart(3,'0')}`, cat: sh.role === 'ALMACENISTA' ? 'CYCLIC_COUNT' : 'SHIFT_CHECKLIST', title, role: sh.role, ref: sh.id, status: 'PENDIENTE' });
+      emitEvent('M10→M11', `Fichaje QR/GPS validado: ${sh.name} (${sh.type}) → Checklist automático generado.`);
+      renderAll();
+    }
+
+    function closeShiftLottt(idx) {
+      const sh = state.shifts[idx];
+      if (!sh || sh.status !== 'ACTIVO') return;
+      const emp = state.employees.find(e => e.id === sh.empId) || { hourlyVes: 40 };
+      const nightBonus = sh.type === 'NOCTURNO' ? (7 * emp.hourlyVes * 0.30) : 0; // +30% LOTTT
+      const overtime = 2 * emp.hourlyVes * 1.50; // 2h extras +50% LOTTT
+      sh.surchargeVes = nightBonus + overtime;
+      sh.status = 'COMPLETADO';
+      state.accruedSurchargesVes += sh.surchargeVes;
+      emitEvent('M10→M7', `Turno ${sh.id} cerrado (${sh.name}) → Recargos LOTTT (${fmtVes(sh.surchargeVes)}) enviados a Nómina.`);
+      renderAll();
+    }
+
+    function completeTaskUi(idx) {
+      const t = state.tasks[idx];
+      if (!t || t.status === 'COMPLETADA') return;
+      t.status = 'COMPLETADA';
+      emitEvent('M11', `Tarea ${t.id} completada con evidencia fotográfica.`);
+      if (t.cat === 'PICKING_HANDOFF') {
+        state.tasks.unshift({ id: `TSK-${String(state.seqTask++).padStart(3,'0')}`, cat: 'DELIVERY_HANDOFF', title: `Delivery y firma entrega ${t.ref}`, role: 'LOGISTICA', ref: t.ref, status: 'PENDIENTE' });
+        emitEvent('M11-HANDOFF', `Picking ${t.ref} listo → Tarea de Delivery asignada a LOGISTICA (SLA 60m).`);
+      }
+      renderAll();
+    }
+
+    function escalateTaskUi(idx) {
+      const t = state.tasks[idx];
+      if (!t || t.status === 'COMPLETADA') return;
+      t.status = 'ESCALADA SLA';
+      emitEvent('M11-SLA', `ALERTA SLA: Tarea ${t.id} (${t.role}) escalada automáticamente al SUPERVISOR.`);
+      renderAll();
+    }
+
+    function decideApprovalUi(idx, ok) {
+      const a = state.approvals[idx];
+      if (!a || a.status !== 'PENDIENTE') return;
+      a.status = ok ? 'APROBADA' : 'RECHAZADA';
+      emitEvent('M11-APROB', `Solicitud ${a.id} (${a.type} $${a.amount}) ${a.status} por ${a.approver}.`);
       renderAll();
     }
 
@@ -833,6 +973,12 @@
         return `<tr class="border-b border-[var(--border)]"><td class="py-1.5 pr-2 font-bold">${e.name}</td><td class="py-1.5 pr-2">${e.role}</td><td class="py-1.5 pr-2 text-right font-mono">${fmtVes(e.baseVes)}</td><td class="py-1.5 pr-2 text-right font-mono">${fmtVes(e.cestaVes)}</td><td class="py-1.5 pr-2 text-right font-mono text-[var(--error)]">-${fmtVes(ded)}</td><td class="py-1.5 text-right font-mono font-bold">${fmtVes(net)}</td></tr>`;
       }).join('');
 
+      // Enterprise M10 Shifts & M11 Tasks/Approvals
+      document.getElementById('lotttAccruedBadge').textContent = fmtVes(state.accruedSurchargesVes);
+      document.getElementById('shiftsTable').innerHTML = state.shifts.map((s,i)=>`<tr class="border-b border-[var(--border)]"><td class="py-1.5 pr-2 font-bold">${s.name}</td><td class="py-1.5 pr-2">${s.role} · <span class="font-mono text-[var(--muted-foreground)]">${s.cc}</span></td><td class="py-1.5 pr-2 font-mono">${s.type}</td><td class="py-1.5 pr-2 font-semibold ${s.status==='ACTIVO'?'text-[var(--success)]':''}">${s.status}</td><td class="py-1.5 pr-2 text-right font-mono">${fmtVes(s.surchargeVes)}</td><td class="py-1.5 text-right space-x-1">${s.status==='PROGRAMADO'?`<button onclick="checkInShift(${i})" class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)]">Fichar QR/GPS</button>`:''}${s.status==='ACTIVO'?`<button onclick="closeShiftLottt(${i})" class="px-2 py-0.5 rounded border border-[var(--border)] text-[var(--warning)]">Cerrar (+2h Extra)</button>`:''}</td></tr>`).join('');
+      document.getElementById('tasksTable').innerHTML = !state.tasks.length ? '<tr><td colspan="5" class="py-2 text-center text-[var(--muted-foreground)]">Ficha un turno (M10) o emite una venta (M2) para generar tareas automáticas.</td></tr>' : state.tasks.map((t,i)=>`<tr class="border-b border-[var(--border)]"><td class="py-1.5 pr-2 font-mono font-bold">${t.id}</td><td class="py-1.5 pr-2">${t.title}</td><td class="py-1.5 pr-2 font-mono">${t.role}</td><td class="py-1.5 pr-2 font-semibold ${t.status==='ESCALADA SLA'?'text-[var(--error)]':t.status==='COMPLETADA'?'text-[var(--success)]':''}">${t.status}</td><td class="py-1.5 text-right space-x-1">${t.status!=='COMPLETADA'?`<button onclick="completeTaskUi(${i})" class="px-1.5 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)]">Completar</button><button onclick="escalateTaskUi(${i})" class="px-1.5 py-0.5 rounded border border-[var(--border)] text-[var(--error)]">SLA</button>`:'✓'}</td></tr>`).join('');
+      document.getElementById('approvalsList').innerHTML = !state.approvals.length ? '<div class="text-[var(--muted-foreground)]">Sin solicitudes pendientes.</div>' : state.approvals.map((a,i)=>`<div class="p-2 rounded bg-[var(--background)] border border-[var(--border)] flex justify-between items-center gap-2"><div><div class="font-bold">${a.id} · ${a.type} ($${a.amount})</div><div class="text-[var(--muted-foreground)]">Aprueba: <strong>${a.approver}</strong> · ${a.status}</div></div>${a.status==='PENDIENTE'?`<div class="space-x-1 shrink-0"><button onclick="decideApprovalUi(${i},true)" class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)]">✓</button><button onclick="decideApprovalUi(${i},false)" class="px-2 py-0.5 rounded border border-[var(--border)] text-[var(--error)]">✕</button></div>`:''}</div>`).join('');
+
       // Audit Log
       document.getElementById('auditTable').innerHTML = state.auditLog.slice(0,15).map(a=>`<tr class="border-b border-[var(--border)]"><td class="py-1 pr-2 font-mono">${a.time}</td><td class="py-1 pr-2 font-semibold text-[var(--primary)]">${a.mod}</td><td class="py-1 pr-2">${a.msg}</td><td class="py-1 text-right font-mono text-[var(--muted-foreground)]">${a.hash}</td></tr>`).join('');
 
@@ -869,6 +1015,16 @@
     document.getElementById('registerPurchaseBtn').addEventListener('click', registerPurchase);
     document.getElementById('runPayrollBtn').addEventListener('click', runPayroll);
 
+    document.getElementById('requestApprovalBtn').addEventListener('click', () => {
+      const type = document.getElementById('aprType').value;
+      const amount = parseFloat(document.getElementById('aprAmount').value) || 0;
+      const approver = (amount > 1000 || type === 'CREDIT_NOTE') ? 'DIRECTOR' : (amount >= 200 ? 'GERENTE_ADMIN' : 'SUPERVISOR');
+      const id = `APR-${String(state.seqApr++).padStart(3,'0')}`;
+      state.approvals.unshift({ id, type, amount, approver, status: 'PENDIENTE' });
+      emitEvent('M11-APROB', `Solicitud ${id} (${type} $${amount}) enviada a ${approver}.`);
+      renderAll();
+    });
+
     document.getElementById('addProductBtn').addEventListener('click', () => {
       const sku = document.getElementById('newSku').value.trim(), name = document.getElementById('newName').value.trim();
       const costUsd = parseFloat(document.getElementById('newCost').value) || 1, priceUsd = parseFloat(document.getElementById('newPrice').value) || 2;
@@ -898,7 +1054,14 @@
 
     document.querySelectorAll('.mcp-btn').forEach(b => b.addEventListener('click', () => {
       const tool = b.dataset.mcp, out = document.getElementById('mcpOutput');
-      if (tool === 'audit_seniat') out.innerHTML = `<div class="font-mono text-[var(--primary)]">MCP → auditar_cumplimiento_seniat()</div><div>• Docs fiscales: <strong>${state.fiscalDocs.length}</strong> · Retenciones 14 díg.: <strong>${state.retentions.length}</strong> · VEN-NIF: <strong class="text-[var(--success)]">Cuadrado 100%</strong></div>`;
+      if (tool === 'daily_brief') {
+        const active = state.shifts.filter(s=>s.status==='ACTIVO').length;
+        const esc = state.tasks.filter(t=>t.status==='ESCALADA SLA').length;
+        const pendApr = state.approvals.filter(a=>a.status==='PENDIENTE').length;
+        out.innerHTML = `<div class="font-mono text-[var(--primary)]">MCP → parte_diario_gerencia()</div><div>• Turnos activos: <strong>${active}</strong> · Tareas totales: <strong>${state.tasks.length}</strong> (SLA escaladas: <strong>${esc}</strong>) · Aprobaciones pendientes: <strong>${pendApr}</strong> · VEN-NIF: <strong class="text-[var(--success)]">Cuadrado</strong></div>`;
+      } else if (tool === 'replace_shift') {
+        out.innerHTML = `<div class="font-mono text-[var(--primary)]">MCP → reasignar_turno_ausente(rol="CAJERO")</div><div>• Candidato disponible sin horas extras LOTTT: <strong>Pedro Suárez (Suplente)</strong> — SUC-CCS-01.</div>`;
+      } else if (tool === 'audit_seniat') out.innerHTML = `<div class="font-mono text-[var(--primary)]">MCP → auditar_cumplimiento_seniat()</div><div>• Docs fiscales: <strong>${state.fiscalDocs.length}</strong> · Retenciones 14 díg.: <strong>${state.retentions.length}</strong> · VEN-NIF: <strong class="text-[var(--success)]">Cuadrado 100%</strong></div>`;
       else if (tool === 'stock_alerts') { const l = state.inventory.filter(p=>p.stock<=p.min); out.innerHTML = `<div class="font-mono text-[var(--primary)]">MCP → analizar_quiebre_inventario()</div>${!l.length?'<div class="text-[var(--success)]">Todo el stock está óptimo.</div>':l.map(x=>`<div>• <strong>${x.sku}</strong> (${x.name}): stock ${x.stock} / mín ${x.min}</div>`).join('')}`; }
       else out.innerHTML = `<div class="font-mono text-[var(--primary)]">MCP → calcular_utilidad_y_diferencial()</div><div>• Ingresos: ${fmtVes(state.pl.revVes)} | Costos: ${fmtVes(state.pl.cogsVes)} | Gastos: ${fmtVes(state.pl.opexVes)} | Dif. FX: ${fmtVes(state.balances.fxDiffVes)}</div>`;
     }));

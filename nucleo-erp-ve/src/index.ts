@@ -9,10 +9,12 @@ import { TreasuryFxModule } from './m5-tesoreria-fx/treasury.service.ts';
 import { AccountingVenNifModule } from './m6-contabilidad-vennif/accounting.service.ts';
 import { PayrollLotttModule } from './m7-nomina-lottt/payroll.service.ts';
 import { ErpMcpServer } from './m8-mcp-ia/mcp-tools.service.ts';
+import { AttendanceShiftsModule } from './m10-turnos-asistencia/attendance.service.ts';
+import { OperationsSlaApprovalsModule } from './m11-tareas-sla-aprobaciones/operations.service.ts';
 
 /**
- * NúcleoERP VE — Contenedor Modular.
- * Instancia y sincroniza los 9 módulos desacoplados para cualquier empresa (Tenant).
+ * NúcleoERP VE — Contenedor Modular Enterprise.
+ * Sincroniza los módulos Core (M1–M8) con los módulos Enterprise (M10 Turnos/LOTTT y M11 Tareas/SLA/Aprobaciones).
  */
 export class NucleoErpKernel {
   public readonly bus: ErpEventBus;
@@ -23,6 +25,8 @@ export class NucleoErpKernel {
   public readonly sales: SalesPosModule;
   public readonly purchases: PurchasesRetentionsModule;
   public readonly payroll: PayrollLotttModule;
+  public readonly attendance: AttendanceShiftsModule;
+  public readonly operations: OperationsSlaApprovalsModule;
   public readonly mcp: ErpMcpServer;
 
   constructor(public readonly tenant: TenantConfig) {
@@ -47,15 +51,50 @@ export class NucleoErpKernel {
       this.accounting
     );
     this.payroll = new PayrollLotttModule(this.accounting);
+    this.attendance = new AttendanceShiftsModule(this.bus);
+    this.operations = new OperationsSlaApprovalsModule(this.bus);
     this.mcp = new ErpMcpServer(
       this.inventory,
       this.fiscal,
       this.purchases,
       this.treasury,
-      this.accounting
+      this.accounting,
+      this.attendance,
+      this.operations
     );
 
-    // Suscripción automática: cuando se cobra CxC, contabilizar Diferencial Cambiario en M6
+    // 1. Al fichar entrada de turno (M10) → generar checklist automático y conteo cíclico ABC (M11)
+    this.bus.on('attendance.shift.started', async ({ shift }) => {
+      await this.operations.generateShiftChecklist(
+        shift.employeeId,
+        shift.role,
+        shift.costCenter,
+        shift.shiftId
+      );
+    });
+
+    // 2. Al cerrar turno (M10) → acumular recargos LOTTT (extras/nocturno/feriado) directo a Nómina (M7)
+    this.bus.on('attendance.shift.closed', async ({ totalSurchargeVes }) => {
+      if (totalSurchargeVes > 0) {
+        this.payroll.accrueLotttSurcharge(totalSurchargeVes);
+      }
+    });
+
+    // 3. Al confirmar venta (M2) → disparar Hand-off automático a Almacén (Picking/Despacho SLA en M11)
+    this.bus.on('sales.order.completed', async ({ seqNo, isFiscal }) => {
+      if (isFiscal) {
+        await this.operations.createTask({
+          category: 'PICKING_HANDOFF',
+          title: `Picking y despacho para factura ${seqNo}`,
+          assignedRole: 'ALMACENISTA',
+          costCenter: 'DEP-ALM',
+          sourceRef: seqNo,
+          slaMinutes: 30,
+        });
+      }
+    });
+
+    // 4. Al cobrar CxC (M5) → contabilizar Diferencial Cambiario (M6) + acumular comisión (2%) en Nómina (M7)
     this.bus.on('treasury.cxc.collected', async (evt) => {
       const lines = [
         { accountCode: '1.1.01', accountName: 'Banco Bs (Cobro CxC)', debitVes: evt.collectedVes, creditVes: 0 },
@@ -71,6 +110,8 @@ export class NucleoErpKernel {
         evt.docNumber,
         lines
       );
+      // Comisión del 2% solo sobre cobranza efectivamente recibida
+      this.payroll.accrueCollectedCommission(evt.collectedVes * 0.02);
     });
   }
 }

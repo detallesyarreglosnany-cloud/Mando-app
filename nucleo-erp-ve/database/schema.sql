@@ -194,3 +194,121 @@ CREATE TABLE journal_lines (
   credit_ves NUMERIC(18,2) NOT NULL DEFAULT 0,
   CHECK (debit_ves >= 0 AND credit_ves >= 0)
 );
+
+-- ============================================================================
+-- EXTENSIÓN ENTERPRISE (20+ EMPLEADOS): CENTROS DE COSTO, TURNOS LOTTT,
+-- TAREAS/SLA, APROBACIONES JERÁRQUICAS Y COMISIONES SOBRE COBRO REAL
+-- ============================================================================
+
+-- ---------- CENTROS DE COSTO POR SUCURSAL / DEPARTAMENTO ----------
+CREATE TABLE cost_centers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL REFERENCES tenants(id),
+  code VARCHAR(20) NOT NULL, -- Ej: SUC-CCS-01, DEP-ALM, DEP-VTA
+  name VARCHAR(120) NOT NULL,
+  monthly_budget_usd NUMERIC(14,2) NOT NULL DEFAULT 0,
+  UNIQUE (tenant_id, code)
+);
+
+-- ---------- M10: TURNOS ROTATIVOS Y ASISTENCIA ANTI-FRAUDE (LOTTT) ----------
+CREATE TABLE employees (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL REFERENCES tenants(id),
+  cost_center_id UUID REFERENCES cost_centers(id),
+  national_id VARCHAR(20) NOT NULL,
+  full_name VARCHAR(150) NOT NULL,
+  role_name VARCHAR(60) NOT NULL,
+  hourly_rate_ves NUMERIC(14,2) NOT NULL,
+  monthly_cestaticket_ves NUMERIC(14,2) NOT NULL DEFAULT 0,
+  commission_rate_pct NUMERIC(5,2) NOT NULL DEFAULT 0,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  UNIQUE (tenant_id, national_id)
+);
+
+CREATE TABLE shift_schedules (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL REFERENCES tenants(id),
+  employee_id UUID NOT NULL REFERENCES employees(id),
+  cost_center_id UUID REFERENCES cost_centers(id),
+  shift_type VARCHAR(20) NOT NULL, -- DIURNO | MIXTO | NOCTURNO
+  start_at TIMESTAMPTZ NOT NULL,
+  end_at TIMESTAMPTZ NOT NULL,
+  is_holiday_or_sunday BOOLEAN NOT NULL DEFAULT FALSE,
+  status VARCHAR(20) NOT NULL DEFAULT 'SCHEDULED' -- SCHEDULED | ACTIVE | COMPLETED | ABSENT | SWAPPED
+);
+
+CREATE TABLE attendance_logs (
+  id BIGSERIAL PRIMARY KEY,
+  tenant_id UUID NOT NULL REFERENCES tenants(id),
+  shift_id UUID NOT NULL REFERENCES shift_schedules(id),
+  employee_id UUID NOT NULL REFERENCES employees(id),
+  check_in_at TIMESTAMPTZ NOT NULL,
+  check_out_at TIMESTAMPTZ,
+  qr_token_hash CHAR(64) NOT NULL,
+  gps_lat NUMERIC(9,6),
+  gps_lng NUMERIC(9,6),
+  geofence_valid BOOLEAN NOT NULL DEFAULT TRUE,
+  late_minutes INT NOT NULL DEFAULT 0,
+  regular_hours NUMERIC(6,2) NOT NULL DEFAULT 0,
+  overtime_hours NUMERIC(6,2) NOT NULL DEFAULT 0,       -- Recargo +50% LOTTT
+  night_hours NUMERIC(6,2) NOT NULL DEFAULT 0,          -- Bono Nocturno +30% LOTTT
+  holiday_hours NUMERIC(6,2) NOT NULL DEFAULT 0,        -- Feriado/Domingo +150% LOTTT
+  total_surcharge_ves NUMERIC(14,2) NOT NULL DEFAULT 0
+);
+
+-- ---------- M11: TAREAS, CHECKLISTS POR ROL, SLA Y CONTEO CÍCLICO ----------
+CREATE TABLE operational_tasks (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL REFERENCES tenants(id),
+  cost_center_id UUID REFERENCES cost_centers(id),
+  assigned_employee_id UUID REFERENCES employees(id),
+  assigned_role VARCHAR(60) NOT NULL,
+  task_category VARCHAR(30) NOT NULL, -- SHIFT_CHECKLIST | PICKING_HANDOFF | DELIVERY | CYCLIC_COUNT | COLLECTION
+  title VARCHAR(200) NOT NULL,
+  source_ref VARCHAR(60), -- Ej: FAC-000001 o SHIFT-123
+  sla_due_at TIMESTAMPTZ NOT NULL,
+  status VARCHAR(25) NOT NULL DEFAULT 'PENDING', -- PENDING | IN_PROGRESS | COMPLETED | ESCALATED
+  escalated_to_role VARCHAR(60),
+  evidence_url TEXT,
+  completed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ---------- MOTOR DE APROBACIONES JERÁRQUICAS ----------
+CREATE TABLE approval_rules (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL REFERENCES tenants(id),
+  action_type VARCHAR(40) NOT NULL, -- PURCHASE | CREDIT_NOTE | POS_DISCOUNT | INVENTORY_MERMA | SHIFT_SWAP
+  min_amount_usd NUMERIC(14,2) NOT NULL DEFAULT 0,
+  max_amount_usd NUMERIC(14,2),
+  approver_role VARCHAR(60) NOT NULL
+);
+
+CREATE TABLE approval_requests (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL REFERENCES tenants(id),
+  action_type VARCHAR(40) NOT NULL,
+  reference_id VARCHAR(60) NOT NULL,
+  requested_by_employee_id UUID REFERENCES employees(id),
+  amount_usd NUMERIC(14,2) NOT NULL DEFAULT 0,
+  required_approver_role VARCHAR(60) NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'PENDING', -- PENDING | APPROVED | REJECTED
+  decided_by_employee_id UUID REFERENCES employees(id),
+  decided_at TIMESTAMPTZ,
+  reason TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ---------- COMISIONES SOBRE VENTAS EFECTIVAMENTE COBRADAS ----------
+CREATE TABLE sales_commissions (
+  id BIGSERIAL PRIMARY KEY,
+  tenant_id UUID NOT NULL REFERENCES tenants(id),
+  employee_id UUID NOT NULL REFERENCES employees(id),
+  fiscal_doc_id UUID NOT NULL REFERENCES fiscal_documents(id),
+  collected_base_ves NUMERIC(18,2) NOT NULL,
+  commission_rate_pct NUMERIC(5,2) NOT NULL,
+  commission_ves NUMERIC(18,2) NOT NULL,
+  payroll_period CHAR(7), -- YYYY-MM
+  status VARCHAR(20) NOT NULL DEFAULT 'ACCRUED', -- ACCRUED | PAID_IN_PAYROLL
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

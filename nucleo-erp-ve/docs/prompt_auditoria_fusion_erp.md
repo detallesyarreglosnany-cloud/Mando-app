@@ -64,11 +64,22 @@ Tu misión es **auditar este repositorio existente** y compararlo contra la arqu
 9. **Módulo 9 · Multi-Tenant, RBAC, PWA Offline-First y Auditoría Inmutable**
    - Aislamiento por `tenant_id`, roles granulares por área, Service Workers + IndexedDB para operar sin internet/luz, y bitácora `audit_logs` inmutable con hash.
 
+10. **Módulo 10 (Enterprise 20+ empleados) · Control de Turnos, Horarios y Asistencia LOTTT**
+    - Planificador de turnos rotativos (diurno, mixto, nocturno) por sucursal/centro de costo.
+    - Fichaje anti-fraude desde PWA (QR dinámico + Geofencing GPS) y **bloqueo operativo** (no permite abrir caja ni mover inventario sin turno activo fichado).
+    - Cálculo automático de recargos LOTTT (**Bono Nocturno +30%, Horas Extras +50%, Feriados/Domingos +150%**) inyectados directo a Nómina (M7).
+
+11. **Módulo 11 (Enterprise 20+ empleados) · Motor de Tareas/SLA, Aprobaciones Jerárquicas y Comisiones**
+    - Checklists obligatorios por rol al fichar turno + **Conteo Cíclico Ciego ABC** diario en almacén.
+    - Flujos encadenados entre áreas (Hand-off): `Venta (M2) → Picking Almacén (SLA) → Delivery con evidencia → Cobranzas (M5)` con escalado automático al supervisor si vence el SLA.
+    - **Motor de Aprobaciones Jerárquicas** por monto/acción (Compras, Notas de Crédito, Descuentos, Mermas) y **Centros de Costo** para P&G por sucursal/departamento.
+    - **Comisiones automáticas** calculadas únicamente sobre facturas efectivamente cobradas en Tesorería (M5) e inyectadas a Nómina (M7).
+
 ---
 
 ## FORMATO DE TU RESPUESTA
 1. **Resumen del estado actual de mi proyecto** (stack detectado, arquitectura actual y fortalezas).
-2. **Tabla de Matriz de Brechas (Gap Analysis)** evaluando Capa 0 + Módulos 1 al 9.
-3. **Lista priorizada de módulos nuevos y mejoras** que me recomiendas agregar (separando: Crítico Fiscal SENIAT, Crítico Administrativo/Contable, y Diferenciadores Avanzados).
+2. **Tabla de Matriz de Brechas (Gap Analysis)** evaluando Capa 0 + Módulos 1 al 11 (Core + Enterprise).
+3. **Lista priorizada de módulos nuevos y mejoras** que me recomiendas agregar (separando: Crítico Fiscal SENIAT, Crítico Administrativo/Contable, y Automatización Enterprise 20+ empleados).
 4. **Plan de implementación incremental (Fase 1, Fase 2, Fase 3)** con los archivos exactos que crearías o adaptarías, listo para que yo te diga "Adelante con la Fase 1".
 ````
