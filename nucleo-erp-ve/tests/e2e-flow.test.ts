@@ -146,16 +146,63 @@ async function runE2ETest() {
   });
   assert.ok(nomina.lotttSurchargesVes > 0 && nomina.commissionsVes > 0, 'Nómina debe absorber recargos LOTTT y comisiones cobradas');
 
-  // 8. MCP Enterprise: Parte Diario + Reasignación Inteligente + Cuadre VEN-NIF
+  // 8. Pruebas de Ventana Cron BCV (Lun-Vie 17:40-19:00 VET), Anulación Pedido vs Factura, Caja VE y Alertas Activas
+  const { BcvRatesService } = await import('../src/core/bcv-rates.service.ts');
+  // Lunes 2026-12-28 17:45 VET = 21:45 UTC -> debe estar DENTRO de ventana
+  assert.equal(BcvRatesService.isWithinBcvPublishWindow(new Date('2026-12-28T21:45:00Z')), true);
+  // Lunes 2026-12-28 09:00 VET = 13:00 UTC -> debe estar FUERA de ventana
+  assert.equal(BcvRatesService.isWithinBcvPublishWindow(new Date('2026-12-28T13:00:00Z')), false);
+  // Domingo -> debe estar FUERA de ventana
+  assert.equal(BcvRatesService.isWithinBcvPublishWindow(new Date('2026-12-27T22:00:00Z')), false);
+
+  // Venta multimoneda venezolana (Punto de Venta Bs + Zelle USD + Euros EUR + Cashea)
+  const orderVe = buildOrderFromIndustry({
+    industry: 'retail',
+    customer: { rifOrId: 'J-40999111-0', name: 'Inversiones Valencia, C.A.' },
+    lines: [{ sku: 'RET-TECLADO', quantity: 2 }],
+    payments: { puntoVentaBs: 1500, pagoMovilBs: 1000, zelleUsd: 30, efectivoEur: 20, casheaUsd: 20 },
+    bcvRate: 55.0,
+  });
+  await erp.sales.processConfirmedOrder(orderVe);
+  assert.equal(erp.treasury.dailyBreakdown.puntoVentaBs, 1500);
+  assert.equal(erp.treasury.dailyBreakdown.efectivoEur, 20);
+  assert.equal(erp.treasury.dailyBreakdown.casheaUsd, 20);
+
+  // Pedido / Nota de Entrega anulada administrativamente (libera stock sin tocar SENIAT)
+  const ne = await erp.sales.processConfirmedOrder(
+    buildOrderFromIndustry({
+      industry: 'retail',
+      customer: { rifOrId: 'V-12345678', name: 'Pedido Cancelado' },
+      lines: [{ sku: 'RET-TECLADO', quantity: 1 }],
+      payments: {},
+      bcvRate: 55.0,
+      isFiscalInvoice: false,
+    })
+  );
+  const stockBeforeCancel = erp.inventory.getProduct('RET-TECLADO').stock;
+  await erp.sales.cancelDeliveryNote(ne.payload.sequenceNumber, 'Cliente desistió antes de facturar');
+  assert.equal(erp.inventory.getProduct('RET-TECLADO').stock, stockBeforeCancel + 1);
+
+  // Simular descuadre intencional en Cierre de Caja Ciego -> debe disparar Alerta Crítica con Deep-Link
+  const closeReport = await erp.treasury.executeDailyCashClosing({
+    declaredVes: 100, // Faltante intencional
+    declaredUsd: 0,
+    declaredEur: 0,
+  });
+  assert.equal(closeReport.isBalanced, false);
+  const activeAlerts = erp.alerts.evaluateAll();
+  assert.ok(activeAlerts.some((a) => a.moduleTab === 'treasury' && a.severity === 'CRITICAL'), 'Debe emitir alerta crítica de descuadre de caja');
+
+  // 9. MCP Enterprise: Parte Diario + Reasignación Inteligente + Cuadre VEN-NIF
   const dailyBrief = erp.mcp.callTool('parte_diario_gerencia');
   const replacement = erp.mcp.callTool('reasignar_turno_ausente', { absentEmployeeId: 'EMP-01' });
   const trial = erp.accounting.getTrialBalanceTotals();
   assert.equal(trial.isBalanced, true, 'La contabilidad VEN-NIF debe cuadrar al centavo');
   assert.ok((replacement as any).availableCandidates.some((c: any) => c.employeeId === 'EMP-03'));
 
-  console.log('✅ PRUEBA E2E ENTERPRISE COMPLETADA CON ÉXITO');
+  console.log('✅ PRUEBA E2E ENTERPRISE + CAJA VE + ALERTAS COMPLETADA CON ÉXITO');
+  console.log('🚨 Alertas Activas detectadas:', activeAlerts.map((a) => `[${a.severity}] ${a.title} → ${a.moduleTab}`));
   console.log('📋 Parte Diario MCP Gerencia:', dailyBrief);
-  console.log('🔄 Sugerencia Reemplazo MCP:', replacement);
   console.log('⚖️  Cuadre VEN-NIF:', {
     asientos: erp.accounting.journal.length,
     totalDebeVes: trial.totalDebitVes.toFixed(2),

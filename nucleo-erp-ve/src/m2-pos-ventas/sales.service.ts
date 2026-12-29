@@ -15,6 +15,8 @@ import { TreasuryFxModule } from '../m5-tesoreria-fx/treasury.service.ts';
 import { AccountingVenNifModule } from '../m6-contabilidad-vennif/accounting.service.ts';
 
 export class SalesPosModule {
+  public readonly cancelledOrders: Array<{ docNumber: string; reason: string; cancelledAt: string }> = [];
+
   constructor(
     private readonly tenant: TenantConfig,
     private readonly bus: ErpEventBus,
@@ -24,12 +26,9 @@ export class SalesPosModule {
     private readonly accounting: AccountingVenNifModule
   ) {}
 
-  /**
-   * Recibe el evento estandarizado desde cualquier Capa 0 (Retail, Restaurante, Servicios)
-   * y sincroniza atómicamente M1 Inventario, M3 Fiscal SENIAT, M5 Tesorería y M6 VEN-NIF.
-   */
   async processConfirmedOrder(order: CommercialOrderConfirmedEvent): Promise<StoredFiscalDocument> {
     const rate = order.bcvRate;
+    const eurRate = order.eurBcvRate ?? this.tenant.eurBcvRate ?? rate * 1.07;
     let exemptUsd = 0;
     let taxableBaseUsd = 0;
     let ivaUsd = 0;
@@ -51,7 +50,15 @@ export class SalesPosModule {
       };
     });
 
-    const igtfUsd = this.tenant.isSpecialTaxpayer && order.isFiscalInvoice ? order.payments.cashUsd * 0.03 : 0;
+    const p = order.payments;
+    const foreignUsdPaid =
+      (p.efectivoUsd ?? 0) +
+      (p.cashUsd ?? 0) +
+      (p.zelleUsd ?? 0) +
+      (p.binanceUsdt ?? 0) +
+      ((p.efectivoEur ?? 0) * eurRate) / rate;
+
+    const igtfUsd = this.tenant.isSpecialTaxpayer && order.isFiscalInvoice ? foreignUsdPaid * 0.03 : 0;
     const totalUsd = exemptUsd + taxableBaseUsd + (order.isFiscalInvoice ? ivaUsd + igtfUsd : 0);
     const seqNo = this.fiscal.nextSequence(order.isFiscalInvoice ? 'FAC' : 'NDE');
 
@@ -80,18 +87,18 @@ export class SalesPosModule {
     const stamped = await this.fiscal.stampDocument(payload, costVes);
 
     if (order.isFiscalInvoice) {
-      // 3. M5 Tesorería (Registra cobro mixto o CxC)
-      await this.treasury.recordSalePayments(seqNo, order.customer.name, order.payments, igtfUsd, rate);
+      // 3. M5 Tesorería (Desglose completo por medio de pago VE + CxC)
+      await this.treasury.recordSalePayments(seqNo, order.customer.name, p, igtfUsd, rate);
 
-      // 4. M6 Contabilidad Automática VEN-NIF (Partida Doble + Libro de Ventas IVA)
-      const cashUsdTotalVes = (order.payments.cashUsd + igtfUsd) * rate;
-      const creditVes = order.payments.creditUsd * rate;
-      const bankVesAdjusted = payload.totalVes - cashUsdTotalVes - creditVes;
+      // 4. M6 Contabilidad Automática VEN-NIF
+      const foreignTotalVes = (foreignUsdPaid + igtfUsd) * rate;
+      const creditVes = ((p.casheaUsd ?? 0) + (p.creditUsd ?? 0)) * rate;
+      const vesAdjusted = Math.max(0, payload.totalVes - foreignTotalVes - creditVes);
 
       await this.accounting.postEntry(`Venta ${seqNo} (${order.customer.rifOrId})`, seqNo, [
-        { accountCode: '1.1.01', accountName: 'Banco Bs (Pago Móvil)', debitVes: Math.max(0, bankVesAdjusted), creditVes: 0 },
-        { accountCode: '1.1.02', accountName: 'Caja Divisas USD', debitVes: cashUsdTotalVes, creditVes: 0 },
-        { accountCode: '1.1.03', accountName: 'Cuentas por Cobrar', debitVes: creditVes, creditVes: 0 },
+        { accountCode: '1.1.01', accountName: 'Caja/Bancos Bs (POS/PM/Transf)', debitVes: vesAdjusted, creditVes: 0 },
+        { accountCode: '1.1.02', accountName: 'Caja/Bancos Divisas (USD/EUR/Zelle)', debitVes: foreignTotalVes, creditVes: 0 },
+        { accountCode: '1.1.03', accountName: 'Cuentas por Cobrar / Cashea', debitVes: creditVes, creditVes: 0 },
         { accountCode: '4.1.01', accountName: 'Ingresos por Ventas', debitVes: 0, creditVes: payload.exemptVes + payload.taxableBaseVes },
         { accountCode: '2.1.02', accountName: 'Débito Fiscal IVA (16%)', debitVes: 0, creditVes: payload.ivaVes },
         { accountCode: '2.1.03', accountName: 'IGTF Percibido (3%)', debitVes: 0, creditVes: payload.igtfVes },
@@ -114,7 +121,35 @@ export class SalesPosModule {
     return stamped;
   }
 
-  /** Anula una factura emitiendo Nota de Crédito (Art. 12 PA 00093) y reversa Stock + Contabilidad */
+  /**
+   * Anulación de Pedido / Nota de Entrega (PRE-FISCAL):
+   * NO toca SENIAT ni emite Nota de Crédito; libera el stock reservado/consignado y deja auditoría.
+   */
+  async cancelDeliveryNote(deliveryDocNo: string, reason: string): Promise<void> {
+    const doc = this.fiscal.vault.find(
+      (d) => d.payload.sequenceNumber === deliveryDocNo && d.payload.type === 'DELIVERY_GUIDE'
+    );
+    if (!doc) throw new Error(`[M2-Ventas] Pedido/Nota de Entrega no encontrado: ${deliveryDocNo}`);
+    if (!reason.trim()) throw new Error('[M2-Ventas] Debe indicar el motivo de anulación del pedido.');
+
+    doc.status = 'CREDITED';
+    for (const item of doc.payload.items) {
+      const prod = this.inventory.getProduct(item.skuCode);
+      await this.inventory.receiveStock(item.skuCode, item.quantity, prod.avgCostUsd, `ANUL-${deliveryDocNo}`, 'CREDIT_NOTE_IN');
+    }
+
+    this.cancelledOrders.push({ docNumber: deliveryDocNo, reason, cancelledAt: new Date().toISOString() });
+    await this.bus.publish(
+      'sales.order.cancelled',
+      { deliveryDocNo, reason },
+      `[M2] Pedido/N.E. ${deliveryDocNo} ANULADO administrativamente (${reason}) → Stock liberado sin afectar SENIAT.`
+    );
+  }
+
+  /**
+   * Anulación de Factura Fiscal (POST-FISCAL · Art. 12 PA SNAT/2026/00093):
+   * Emite Nota de Crédito vinculada y reversa Inventario + Contabilidad VEN-NIF + Libro IVA.
+   */
   async voidWithCreditNote(invoiceNumber: string): Promise<StoredFiscalDocument> {
     const nc = await this.fiscal.emitCreditNoteFor(invoiceNumber);
 
@@ -133,7 +168,7 @@ export class SalesPosModule {
       { accountCode: '4.1.02', accountName: 'Devoluciones en Ventas', debitVes: nc.payload.exemptVes + nc.payload.taxableBaseVes, creditVes: 0 },
       { accountCode: '2.1.02', accountName: 'Débito Fiscal IVA (16%)', debitVes: nc.payload.ivaVes, creditVes: 0 },
       { accountCode: '2.1.03', accountName: 'IGTF Percibido (3%)', debitVes: nc.payload.igtfVes, creditVes: 0 },
-      { accountCode: '1.1.01', accountName: 'Banco Bs / Reembolso', debitVes: 0, creditVes: nc.payload.totalVes },
+      { accountCode: '1.1.01', accountName: 'Banco Bs / Saldo a Favor Cliente', debitVes: 0, creditVes: nc.payload.totalVes },
     ]);
 
     await this.accounting.postEntry(`Reingreso Inventario ${nc.payload.sequenceNumber}`, nc.payload.sequenceNumber, [

@@ -1,4 +1,6 @@
 import { ErpEventBus } from './core/event-bus.ts';
+import { BcvRatesService } from './core/bcv-rates.service.ts';
+import { ActiveAlertsEngine } from './core/alerts.service.ts';
 import type { TenantConfig } from './core/types.ts';
 import { InventoryModule } from './m1-inventario/inventory.service.ts';
 import { SalesPosModule } from './m2-pos-ventas/sales.service.ts';
@@ -14,10 +16,12 @@ import { OperationsSlaApprovalsModule } from './m11-tareas-sla-aprobaciones/oper
 
 /**
  * NúcleoERP VE — Contenedor Modular Enterprise.
- * Sincroniza los módulos Core (M1–M8) con los módulos Enterprise (M10 Turnos/LOTTT y M11 Tareas/SLA/Aprobaciones).
+ * Incluye Motor de Alertas Activas con Deep-Links, Cron BCV Inteligente (USD/EUR),
+ * Cierre de Caja Venezolano completo y sincronización por Event Bus.
  */
 export class NucleoErpKernel {
   public readonly bus: ErpEventBus;
+  public readonly bcvRates: BcvRatesService;
   public readonly inventory: InventoryModule;
   public readonly fiscal: FiscalSeniatModule;
   public readonly treasury: TreasuryFxModule;
@@ -27,10 +31,12 @@ export class NucleoErpKernel {
   public readonly payroll: PayrollLotttModule;
   public readonly attendance: AttendanceShiftsModule;
   public readonly operations: OperationsSlaApprovalsModule;
+  public readonly alerts: ActiveAlertsEngine;
   public readonly mcp: ErpMcpServer;
 
   constructor(public readonly tenant: TenantConfig) {
     this.bus = new ErpEventBus();
+    this.bcvRates = new BcvRatesService(this.bus, tenant.bcvRate, tenant.eurBcvRate);
     this.inventory = new InventoryModule(this.bus);
     this.fiscal = new FiscalSeniatModule(createFiscalAdapter(tenant.fiscalProvider), this.bus);
     this.treasury = new TreasuryFxModule(this.bus);
@@ -53,6 +59,14 @@ export class NucleoErpKernel {
     this.payroll = new PayrollLotttModule(this.accounting);
     this.attendance = new AttendanceShiftsModule(this.bus);
     this.operations = new OperationsSlaApprovalsModule(this.bus);
+    this.alerts = new ActiveAlertsEngine(
+      this.inventory,
+      this.fiscal,
+      this.treasury,
+      this.accounting,
+      this.attendance,
+      this.operations
+    );
     this.mcp = new ErpMcpServer(
       this.inventory,
       this.fiscal,
@@ -110,7 +124,6 @@ export class NucleoErpKernel {
         evt.docNumber,
         lines
       );
-      // Comisión del 2% solo sobre cobranza efectivamente recibida
       this.payroll.accrueCollectedCommission(evt.collectedVes * 0.02);
     });
   }
