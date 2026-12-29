@@ -18,6 +18,7 @@ export interface TenantConfig {
   isSpecialTaxpayer: boolean; // SPE: percibe IGTF 3% y retiene IVA 75%/100%
   fiscalProvider: FiscalProviderName;
   bcvRate: number;
+  eurBcvRate?: number;
 }
 
 export interface OrderLineInput {
@@ -25,10 +26,31 @@ export interface OrderLineInput {
   quantity: number;
 }
 
+/**
+ * Medios de pago venezolanos completos (Bs, USD, EUR, Crédito/Cashea).
+ * IGTF 3% aplica sobre pagos en divisas (efectivoUsd, zelleUsd, binanceUsdt, efectivoEur) si es SPE.
+ */
 export interface PaymentSplit {
-  bankVes: number;      // Pago Móvil / Transferencia / Punto Bs
-  cashUsd: number;      // Efectivo USD / Zelle (sujeto a IGTF 3% si es SPE)
-  creditUsd: number;    // Crédito / Cashea / CxC
+  // Bolívares (VES) — Sin IGTF
+  efectivoBs?: number;
+  puntoVentaBs?: number;
+  pagoMovilBs?: number;
+  transferenciaBs?: number;
+  biopagoBs?: number;
+  bankVes?: number; // Alias compatible para Pago Móvil / Banco Bs
+
+  // Divisas USD ($) — Sujetas a IGTF 3% si SPE
+  efectivoUsd?: number;
+  zelleUsd?: number;
+  binanceUsdt?: number;
+  cashUsd?: number; // Alias compatible para Divisas USD
+
+  // Otra moneda (EUR €) — Tasa Oficial EUR BCV + IGTF 3% si SPE
+  efectivoEur?: number;
+
+  // Crédito / Financiamiento
+  casheaUsd?: number;
+  creditUsd?: number;
 }
 
 /** Evento estandarizado que emite la Capa 0 (cualquier rubro) hacia el Núcleo */
@@ -38,8 +60,9 @@ export interface CommercialOrderConfirmedEvent {
   customer: { rifOrId: string; name: string };
   lines: OrderLineInput[];
   payments: PaymentSplit;
-  isFiscalInvoice: boolean; // false = Nota de Entrega (sin validez fiscal)
+  isFiscalInvoice: boolean; // false = Pedido / Nota de Entrega (sin validez fiscal)
   bcvRate: number;
+  eurBcvRate?: number;
 }
 
 export interface FiscalDocumentPayload {

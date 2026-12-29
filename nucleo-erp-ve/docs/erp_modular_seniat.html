@@ -39,14 +39,18 @@
           </select>
         </label>
         <label class="flex flex-col gap-0.5">
-          <span class="text-[var(--muted-foreground)]">Tasa BCV (Bs/$)</span>
-          <input id="bcvRateInput" type="number" step="0.1" value="52.40" class="bg-[var(--background)] border border-[var(--border)] rounded-lg px-2 py-1 text-xs font-mono tabular-nums" />
+          <span class="text-[var(--muted-foreground)]">BCV USD / EUR (Bs)</span>
+          <div class="flex gap-1">
+            <input id="bcvRateInput" type="number" step="0.1" value="950.05" class="w-20 bg-[var(--background)] border border-[var(--border)] rounded-lg px-1.5 py-1 text-xs font-mono tabular-nums" title="Tasa BCV USD" />
+            <input id="eurRateInput" type="number" step="0.1" value="1013.56" class="w-20 bg-[var(--background)] border border-[var(--border)] rounded-lg px-1.5 py-1 text-xs font-mono tabular-nums" title="Tasa BCV EUR" />
+          </div>
         </label>
         <label class="flex flex-col gap-0.5 justify-end">
-          <span class="text-[var(--muted-foreground)]">Contribuyente</span>
-          <button id="speToggleBtn" class="bg-[var(--background)] border border-[var(--border)] rounded-lg px-2 py-1 text-xs text-left font-medium">
-            SPE / IGTF 3%: <span id="speStatus" class="text-[var(--success)] font-bold">SÍ</span>
-          </button>
+          <span class="text-[var(--muted-foreground)]">Cron BCV 5:40–7pm VET</span>
+          <div class="flex gap-1">
+            <button id="speToggleBtn" class="bg-[var(--background)] border border-[var(--border)] rounded-lg px-2 py-1 text-xs font-medium">IGTF: <span id="speStatus" class="text-[var(--success)] font-bold">SÍ</span></button>
+            <button id="bcvPushBtn" class="bg-[var(--primary)] text-[var(--primary-foreground)] rounded-lg px-2 py-1 text-xs font-semibold" title="Simular push automático BCV sin recargar">↻ BCV</button>
+          </div>
         </label>
       </div>
     </header>
@@ -54,14 +58,14 @@
     <!-- MOBILE MODULE SELECTOR -->
     <div class="md:hidden">
       <select id="mobileNavSelect" class="w-full bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2.5 text-xs font-semibold">
-        <option value="dashboard">0. Panel Ejecutivo & Flujo (BI)</option>
+        <option value="dashboard">0. Panel Ejecutivo & Alertas Activas</option>
         <option value="capa0">1. Capa 0 · Workflows & Roles (RBAC)</option>
         <option value="inventory">2. Inventario, Kardex & Recetas (M1)</option>
-        <option value="pos">3. POS & Ventas Multimoneda (M2)</option>
+        <option value="pos">3. POS & Ventas Multimoneda VE (M2)</option>
         <option value="crm">4. Clientes & Proveedores (CRM)</option>
         <option value="fiscal">5. Motor Fiscal SENIAT 00093 (M3)</option>
         <option value="purchases">6. Compras & Retenciones 14 díg. (M4)</option>
-        <option value="treasury">7. Tesorería, Caja Ciega & FX (M5)</option>
+        <option value="treasury">7. Cierre Caja VE, Medios Pago & FX (M5)</option>
         <option value="accounting">8. Contabilidad VEN-NIF & Libros (M6)</option>
         <option value="payroll">9. Talento Humano & Nómina LOTTT (M7)</option>
         <option value="shifts">10. Turnos & Asistencia LOTTT (Enterprise)</option>
@@ -73,27 +77,27 @@
     <!-- MAIN SHELL: SIDEBAR + WORKSPACE -->
     <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
 
-      <!-- DESKTOP SIDEBAR (ALL 12 MODULES VISIBLE) -->
+      <!-- DESKTOP SIDEBAR (ALL 12 MODULES + LIVE ALERT BADGES) -->
       <aside class="hidden md:block md:col-span-3 lg:col-span-2 bg-[var(--card)] border border-[var(--border)] rounded-xl p-2 space-y-1 text-xs">
         <div class="px-2 py-1 text-[var(--muted-foreground)] font-semibold uppercase">Dirección</div>
-        <button data-tab="dashboard" class="nav-btn w-full text-left px-2.5 py-2 rounded-lg font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">0. Panel Ejecutivo</button>
+        <button data-tab="dashboard" class="nav-btn w-full flex justify-between items-center text-left px-2.5 py-2 rounded-lg font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]"><span>0. Panel & Alertas</span><span id="badge-all" class="hidden px-1.5 py-0.5 rounded-full text-xs font-bold bg-[var(--error)] text-white"></span></button>
         <button data-tab="capa0" class="nav-btn w-full text-left px-2.5 py-2 rounded-lg hover:opacity-80">1. Capa 0 · Roles/Flujos</button>
 
         <div class="px-2 pt-2 pb-1 text-[var(--muted-foreground)] font-semibold uppercase">Operaciones</div>
-        <button data-tab="inventory" class="nav-btn w-full text-left px-2.5 py-2 rounded-lg hover:opacity-80">2. Inventario & Kardex</button>
-        <button data-tab="pos" class="nav-btn w-full text-left px-2.5 py-2 rounded-lg hover:opacity-80">3. POS & Ventas</button>
+        <button data-tab="inventory" class="nav-btn w-full flex justify-between items-center text-left px-2.5 py-2 rounded-lg hover:opacity-80"><span>2. Inventario</span><span id="badge-inventory" class="hidden px-1.5 rounded-full font-bold text-[var(--warning)]"></span></button>
+        <button data-tab="pos" class="nav-btn w-full text-left px-2.5 py-2 rounded-lg hover:opacity-80">3. POS & Ventas VE</button>
         <button data-tab="crm" class="nav-btn w-full text-left px-2.5 py-2 rounded-lg hover:opacity-80">4. Clientes & Prov.</button>
         <button data-tab="purchases" class="nav-btn w-full text-left px-2.5 py-2 rounded-lg hover:opacity-80">6. Compras & Ret.</button>
 
         <div class="px-2 pt-2 pb-1 text-[var(--muted-foreground)] font-semibold uppercase">Finanzas & Fiscal</div>
-        <button data-tab="fiscal" class="nav-btn w-full text-left px-2.5 py-2 rounded-lg hover:opacity-80">5. Fiscal SENIAT</button>
-        <button data-tab="treasury" class="nav-btn w-full text-left px-2.5 py-2 rounded-lg hover:opacity-80">7. Tesorería & Caja</button>
+        <button data-tab="fiscal" class="nav-btn w-full flex justify-between items-center text-left px-2.5 py-2 rounded-lg hover:opacity-80"><span>5. Fiscal SENIAT</span><span id="badge-fiscal" class="hidden px-1.5 rounded-full font-bold text-[var(--error)]"></span></button>
+        <button data-tab="treasury" class="nav-btn w-full flex justify-between items-center text-left px-2.5 py-2 rounded-lg hover:opacity-80"><span>7. Cierre Caja VE</span><span id="badge-treasury" class="hidden px-1.5 rounded-full font-bold text-[var(--error)]"></span></button>
         <button data-tab="accounting" class="nav-btn w-full text-left px-2.5 py-2 rounded-lg hover:opacity-80">8. Contabilidad VEN-NIF</button>
         <button data-tab="payroll" class="nav-btn w-full text-left px-2.5 py-2 rounded-lg hover:opacity-80">9. Nómina LOTTT</button>
 
         <div class="px-2 pt-2 pb-1 text-[var(--muted-foreground)] font-semibold uppercase">Enterprise 20+</div>
-        <button data-tab="shifts" class="nav-btn w-full text-left px-2.5 py-2 rounded-lg hover:opacity-80">10. Turnos & Asistencia</button>
-        <button data-tab="ops" class="nav-btn w-full text-left px-2.5 py-2 rounded-lg hover:opacity-80">11. Tareas/SLA & Aprob.</button>
+        <button data-tab="shifts" class="nav-btn w-full flex justify-between items-center text-left px-2.5 py-2 rounded-lg hover:opacity-80"><span>10. Turnos LOTTT</span><span id="badge-shifts" class="hidden px-1.5 rounded-full font-bold text-[var(--warning)]"></span></button>
+        <button data-tab="ops" class="nav-btn w-full flex justify-between items-center text-left px-2.5 py-2 rounded-lg hover:opacity-80"><span>11. Tareas & Aprob.</span><span id="badge-ops" class="hidden px-1.5 rounded-full font-bold text-[var(--error)]"></span></button>
         <button data-tab="mcp" class="nav-btn w-full text-left px-2.5 py-2 rounded-lg hover:opacity-80">12. IA/MCP & Auditoría</button>
       </aside>
 
@@ -132,6 +136,15 @@
               <div id="kpiJournalStatus" class="text-lg font-bold text-[var(--success)] mt-1">Cuadrada 100%</div>
               <div id="kpiJournalCount" class="text-xs text-[var(--muted-foreground)]">0 asientos automáticos</div>
             </div>
+          </div>
+
+          <!-- CENTRO DE ALERTAS ACTIVAS CON DEEP-LINK DIRECTO -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-bold">Centro de Alertas Activas & Descuadres (Deep-Link Directo)</h2>
+              <span id="alertsSummaryBadge" class="text-xs font-mono px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">0 alertas</span>
+            </div>
+            <div id="alertsCenterList" class="space-y-1.5 text-xs"></div>
           </div>
 
           <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
@@ -278,16 +291,21 @@
               <div id="cartList" class="space-y-1 text-xs"></div>
             </div>
             <div class="space-y-2 text-xs border-t border-[var(--border)] pt-2">
-              <div class="grid grid-cols-3 gap-2">
-                <label class="flex flex-col gap-0.5"><span class="text-[var(--muted-foreground)]">Pago Móvil Bs</span><input id="payVes" type="number" value="0" class="bg-[var(--background)] border border-[var(--border)] rounded px-2 py-1 font-mono" /></label>
-                <label class="flex flex-col gap-0.5"><span class="text-[var(--muted-foreground)]">Divisas USD</span><input id="payUsd" type="number" value="0" class="bg-[var(--background)] border border-[var(--border)] rounded px-2 py-1 font-mono" /></label>
-                <label class="flex flex-col gap-0.5"><span class="text-[var(--muted-foreground)]">Crédito CxC $</span><input id="payCredit" type="number" value="0" class="bg-[var(--background)] border border-[var(--border)] rounded px-2 py-1 font-mono" /></label>
+              <div class="font-semibold">Medios de Pago Venezuela (Bs · USD · EUR · Cashea)</div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                <label class="flex flex-col gap-0.5"><span class="text-[var(--muted-foreground)]">Punto Venta (Bs)</span><input id="payPosBs" type="number" value="0" class="pay-in bg-[var(--background)] border border-[var(--border)] rounded px-2 py-1 font-mono" /></label>
+                <label class="flex flex-col gap-0.5"><span class="text-[var(--muted-foreground)]">Pago Móvil (Bs)</span><input id="payVes" type="number" value="0" class="pay-in bg-[var(--background)] border border-[var(--border)] rounded px-2 py-1 font-mono" /></label>
+                <label class="flex flex-col gap-0.5"><span class="text-[var(--muted-foreground)]">Efectivo (Bs)</span><input id="payCashBs" type="number" value="0" class="pay-in bg-[var(--background)] border border-[var(--border)] rounded px-2 py-1 font-mono" /></label>
+                <label class="flex flex-col gap-0.5"><span class="text-[var(--muted-foreground)]">Efectivo USD ($)</span><input id="payUsd" type="number" value="0" class="pay-in bg-[var(--background)] border border-[var(--border)] rounded px-2 py-1 font-mono" /></label>
+                <label class="flex flex-col gap-0.5"><span class="text-[var(--muted-foreground)]">Zelle / USDT ($)</span><input id="payZelle" type="number" value="0" class="pay-in bg-[var(--background)] border border-[var(--border)] rounded px-2 py-1 font-mono" /></label>
+                <label class="flex flex-col gap-0.5"><span class="text-[var(--muted-foreground)]">Euros (€ BCV)</span><input id="payEur" type="number" value="0" class="pay-in bg-[var(--background)] border border-[var(--border)] rounded px-2 py-1 font-mono" /></label>
+                <label class="col-span-2 sm:col-span-3 flex flex-col gap-0.5"><span class="text-[var(--muted-foreground)]">Cashea / Crédito CxC ($)</span><input id="payCredit" type="number" value="0" class="pay-in bg-[var(--background)] border border-[var(--border)] rounded px-2 py-1 font-mono" /></label>
               </div>
               <div class="flex gap-1.5 flex-wrap">
-                <button id="fillAllVes" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)]">100% Bs</button>
+                <button id="fillAllVes" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)]">100% Punto/PM Bs</button>
                 <button id="fillAllUsd" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)]">100% USD (+IGTF)</button>
-                <button id="fillMixed" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)]">50/50 Mixto</button>
-                <button id="fillCredit" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)]">100% Crédito</button>
+                <button id="fillMixed" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)]">Mixto Bs + USD + €</button>
+                <button id="fillCredit" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)]">100% Cashea/CxC</button>
               </div>
             </div>
             <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-2.5 space-y-1 text-xs font-mono">
@@ -377,6 +395,12 @@
             <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3"><div class="text-xs text-[var(--muted-foreground)]">CxC ($)</div><div id="balCxcUsd" class="text-sm font-bold font-mono mt-1 text-[var(--warning)]">$0.00</div></div>
             <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3"><div class="text-xs text-[var(--muted-foreground)]">CxP ($)</div><div id="balCxpUsd" class="text-sm font-bold font-mono mt-1 text-[var(--error)]">$0.00</div></div>
             <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3"><div class="text-xs text-[var(--muted-foreground)]">Dif. Cambiario</div><div id="balFxDiff" class="text-sm font-bold font-mono mt-1 text-[var(--success)]">Bs. 0,00</div></div>
+          </div>
+
+          <!-- DESGLOSE ADMINISTRATIVO DIARIO POR MEDIO DE PAGO (VENEZUELA) -->
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+            <h3 class="text-sm font-bold">Cierre Diario por Medio de Pago (Sistema Administrativo Venezuela)</h3>
+            <div id="veBreakdownGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-xs font-mono"></div>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
@@ -583,8 +607,10 @@
     };
 
     const state = {
-      industry: 'retail', adapter: 'CG_IMPRENTA', bcvRate: 52.40, isSpe: true,
+      industry: 'retail', adapter: 'CG_IMPRENTA', bcvRate: 950.05, eurRate: 1013.56, isSpe: true,
       inventory: [], cart: [], kardex: [], fiscalDocs: [], retentions: [], cxc: [], journal: [], auditLog: [],
+      veBreakdown: { posBs: 0, pmBs: 0, cashBs: 0, cashUsd: 0, zelleUsd: 0, eur: 0, creditUsd: 0 },
+      cashDiscrepancy: null,
       crm: [
         { type: 'CLIENT', rif: 'J-40123456-7', name: 'Distribuidora Caracas, C.A.', phone: '0414-5551234' },
         { type: 'CLIENT', rif: 'V-19876543', name: 'Carlos Pérez (Consumidor)', phone: '0412-8884321' },
@@ -660,18 +686,27 @@
         if (c.tax === 0) subEx += l; else { subGr += l; iva += l * (c.tax / 100); }
       });
       const basePlusIva = subEx + subGr + iva;
-      const payUsd = parseFloat(document.getElementById('payUsd').value) || 0;
-      const igtf = state.isSpe ? payUsd * 0.03 : 0;
-      return { subEx, subGr, sub: subEx + subGr, iva, igtf, total: basePlusIva + igtf, cost, basePlusIva };
+      const payUsd = (parseFloat(document.getElementById('payUsd').value) || 0) + (parseFloat(document.getElementById('payZelle').value) || 0);
+      const payEurUsdEq = ((parseFloat(document.getElementById('payEur').value) || 0) * state.eurRate) / state.bcvRate;
+      const igtf = state.isSpe ? (payUsd + payEurUsdEq) * 0.03 : 0;
+      return { subEx, subGr, sub: subEx + subGr, iva, igtf, total: basePlusIva + igtf, cost, basePlusIva, foreignUsdEq: payUsd + payEurUsdEq };
     }
 
     function autoFillPayment(mode) {
       const b = getCartTotals().basePlusIva;
-      const v = document.getElementById('payVes'), u = document.getElementById('payUsd'), c = document.getElementById('payCredit');
-      if (mode === 'ves') { v.value = (b * state.bcvRate).toFixed(2); u.value = '0'; c.value = '0'; }
-      else if (mode === 'usd') { v.value = '0'; u.value = b.toFixed(2); c.value = '0'; }
-      else if (mode === 'mixed') { v.value = ((b/2) * state.bcvRate).toFixed(2); u.value = (b/2).toFixed(2); c.value = '0'; }
-      else if (mode === 'credit') { v.value = '0'; u.value = '0'; c.value = b.toFixed(2); }
+      ['payPosBs','payVes','payCashBs','payUsd','payZelle','payEur','payCredit'].forEach(id => { document.getElementById(id).value = '0'; });
+      if (mode === 'ves') {
+        document.getElementById('payPosBs').value = ((b * 0.6) * state.bcvRate).toFixed(2);
+        document.getElementById('payVes').value = ((b * 0.4) * state.bcvRate).toFixed(2);
+      } else if (mode === 'usd') {
+        document.getElementById('payUsd').value = b.toFixed(2);
+      } else if (mode === 'mixed') {
+        document.getElementById('payPosBs').value = ((b * 0.4) * state.bcvRate).toFixed(2);
+        document.getElementById('payZelle').value = (b * 0.35).toFixed(2);
+        document.getElementById('payEur').value = ((b * 0.25 * state.bcvRate) / state.eurRate).toFixed(2);
+      } else if (mode === 'credit') {
+        document.getElementById('payCredit').value = b.toFixed(2);
+      }
       renderCartTotals();
     }
 
@@ -686,9 +721,15 @@
       const custIdx = parseInt(document.getElementById('posCustomerSelect').value, 10) || 0;
       const clients = state.crm.filter(c => c.type === 'CLIENT');
       const cust = clients[custIdx] || { name: 'Cliente General', rif: 'V-00000000' };
-      const payVes = parseFloat(document.getElementById('payVes').value) || 0;
-      const payUsd = parseFloat(document.getElementById('payUsd').value) || 0;
+
+      const posBs = parseFloat(document.getElementById('payPosBs').value) || 0;
+      const pmBs = parseFloat(document.getElementById('payVes').value) || 0;
+      const cashBs = parseFloat(document.getElementById('payCashBs').value) || 0;
+      const cashUsd = parseFloat(document.getElementById('payUsd').value) || 0;
+      const zelleUsd = parseFloat(document.getElementById('payZelle').value) || 0;
+      const eur = parseFloat(document.getElementById('payEur').value) || 0;
       const payCredit = parseFloat(document.getElementById('payCredit').value) || 0;
+      const totalVesPaid = posBs + pmBs + cashBs;
 
       const docNo = isFiscal ? `FAC-${String(state.seqInvoice++).padStart(6,'0')}` : `NDE-${String(state.seqDelivery++).padStart(6,'0')}`;
       const controlNo = isFiscal ? `00-${String(state.seqControl++).padStart(8,'0')}` : 'SIN VALIDEZ FISCAL';
@@ -709,15 +750,20 @@
       renderInvoicePreview(doc);
 
       if (isFiscal) {
-        const cashUsdIn = payUsd + t.igtf;
-        state.balances.bankVes += payVes; state.balances.cashUsd += cashUsdIn; state.balances.cxcUsd += payCredit;
+        const cashUsdIn = cashUsd + zelleUsd + t.igtf;
+        state.veBreakdown.posBs += posBs; state.veBreakdown.pmBs += pmBs; state.veBreakdown.cashBs += cashBs;
+        state.veBreakdown.cashUsd += cashUsd + t.igtf; state.veBreakdown.zelleUsd += zelleUsd;
+        state.veBreakdown.eur += eur; state.veBreakdown.creditUsd += payCredit;
+
+        state.balances.bankVes += totalVesPaid; state.balances.cashUsd += cashUsdIn + ((eur * state.eurRate) / r); state.balances.cxcUsd += payCredit;
         state.pl.revVes += doc.subExVes + doc.subGrVes; state.pl.cogsVes += doc.costVes;
         if (payCredit > 0) state.cxc.unshift({ docNo, custName: cust.name, amountUsd: payCredit, originRate: r, status: 'PENDIENTE' });
-        const bankAdj = doc.totalVes - (cashUsdIn * r) - (payCredit * r);
+        const foreignVes = (t.foreignUsdEq + t.igtf) * r;
+        const bankAdj = Math.max(0, doc.totalVes - foreignVes - (payCredit * r));
         postJournal(`Venta ${docNo}`, [
-          { account: '1.1.01 Banco Bs', debe: Math.max(0, bankAdj), haber: 0 },
-          { account: '1.1.02 Caja USD', debe: cashUsdIn * r, haber: 0 },
-          { account: '1.1.03 CxC Clientes', debe: payCredit * r, haber: 0 },
+          { account: '1.1.01 Caja/Bancos Bs (POS/PM/Ef)', debe: bankAdj, haber: 0 },
+          { account: '1.1.02 Divisas (USD/Zelle/EUR)', debe: foreignVes, haber: 0 },
+          { account: '1.1.03 CxC / Cashea', debe: payCredit * r, haber: 0 },
           { account: '4.1.01 Ingresos Ventas', debe: 0, haber: doc.subExVes + doc.subGrVes },
           { account: '2.1.02 Débito IVA 16%', debe: 0, haber: doc.ivaVes },
           { account: '2.1.03 IGTF Percibido 3%', debe: 0, haber: doc.igtfVes }
@@ -726,13 +772,24 @@
           { account: '5.1.01 Costo de Venta', debe: doc.costVes, haber: 0 },
           { account: '1.1.04 Inventario', debe: 0, haber: doc.costVes }
         ]);
-        // Hand-off automático M2 → M11 (Picking en Almacén con SLA 30m)
         state.tasks.unshift({ id: `TSK-${String(state.seqTask++).padStart(3,'0')}`, cat: 'PICKING_HANDOFF', title: `Picking y despacho ${docNo}`, role: 'ALMACENISTA', ref: docNo, status: 'PENDIENTE' });
-        emitEvent('M2→M1→M3→M5→M6→M11', `Factura ${docNo} (${controlNo}) sincronizada + Tarea Picking creada en Almacén.`);
+        emitEvent('M2→M1→M3→M5→M6→M11', `Factura ${docNo} (${controlNo}) sincronizada en todos los módulos.`);
       } else {
-        emitEvent('M2→M1', `Nota de Entrega ${docNo} emitida (descuenta stock sin IVA).`);
+        emitEvent('M2→M1', `Nota de Entrega ${docNo} emitida (anulación interna sin SENIAT si el cliente desiste).`);
       }
       state.cart = []; renderAll();
+    }
+
+    function cancelDeliveryNoteUi(docNo) {
+      const orig = state.fiscalDocs.find(d => d.docNo === docNo && d.type === 'NOTA DE ENTREGA' && d.status === 'EMITIDA');
+      if (!orig) return;
+      orig.status = 'PEDIDO ANULADO';
+      orig.items.forEach(c => {
+        const inv = state.inventory.find(i => i.sku === c.sku);
+        if (inv) { inv.stock += c.qty; state.kardex.unshift({ time: nowTime(), type: 'ANULACIÓN PEDIDO', sku: c.sku, ref: docNo, qty: c.qty, costUsd: c.costUsd * c.qty }); }
+      });
+      emitEvent('M2→M1', `Pedido/N.E. ${docNo} anulado administrativamente → Stock liberado sin emitir Nota de Crédito SENIAT.`);
+      renderAll();
     }
 
     function emitCreditNote(origDocNo) {
@@ -947,13 +1004,18 @@
       document.getElementById('purchaseSku').innerHTML = state.inventory.map(p=>`<option value="${p.sku}">${p.sku} — ${p.name}</option>`).join('');
 
       // Fiscal, Retentions, Treasury
-      document.getElementById('fiscalTable').innerHTML = !state.fiscalDocs.length ? '<tr><td colspan="5" class="py-2 text-center text-[var(--muted-foreground)]">Sin documentos.</td></tr>' : state.fiscalDocs.map((d,i)=>`<tr class="border-b border-[var(--border)]"><td class="py-1.5 pr-2 font-mono font-bold">${d.docNo}</td><td class="py-1.5 pr-2 font-mono">${d.controlNo}</td><td class="py-1.5 pr-2">${d.custName}</td><td class="py-1.5 pr-2 text-right font-mono">${fmtVes(d.totalVes)}</td><td class="py-1.5 text-right space-x-1"><button onclick="renderInvoicePreview(state.fiscalDocs[${i}])" class="px-1.5 py-0.5 rounded border border-[var(--border)]">Ver</button>${d.type==='FACTURA'&&d.status==='EMITIDA'?`<button onclick="emitCreditNote('${d.docNo}')" class="px-1.5 py-0.5 rounded border border-[var(--border)] text-[var(--error)]">NC</button>`:''}</td></tr>`).join('');
+      document.getElementById('fiscalTable').innerHTML = !state.fiscalDocs.length ? '<tr><td colspan="5" class="py-2 text-center text-[var(--muted-foreground)]">Sin documentos.</td></tr>' : state.fiscalDocs.map((d,i)=>`<tr class="border-b border-[var(--border)]"><td class="py-1.5 pr-2 font-mono font-bold">${d.docNo}<div class="text-[var(--muted-foreground)] font-normal">${d.status}</div></td><td class="py-1.5 pr-2 font-mono">${d.controlNo}</td><td class="py-1.5 pr-2">${d.custName}</td><td class="py-1.5 pr-2 text-right font-mono">${fmtVes(d.totalVes)}</td><td class="py-1.5 text-right space-x-1"><button onclick="renderInvoicePreview(state.fiscalDocs[${i}])" class="px-1.5 py-0.5 rounded border border-[var(--border)]">Ver</button>${d.type==='FACTURA'&&d.status==='EMITIDA'?`<button onclick="emitCreditNote('${d.docNo}')" class="px-1.5 py-0.5 rounded border border-[var(--border)] text-[var(--error)]">NC</button>`:''}${d.type==='NOTA DE ENTREGA'&&d.status==='EMITIDA'?`<button onclick="cancelDeliveryNoteUi('${d.docNo}')" class="px-1.5 py-0.5 rounded border border-[var(--border)] text-[var(--warning)]">Anular Ped.</button>`:''}</td></tr>`).join('');
       document.getElementById('retentionsTable').innerHTML = !state.retentions.length ? '<tr><td colspan="4" class="py-2 text-center text-[var(--muted-foreground)]">Sin retenciones.</td></tr>' : state.retentions.map(r=>`<tr class="border-b border-[var(--border)]"><td class="py-1.5 pr-2 font-mono font-bold">${r.compNo}</td><td class="py-1.5 pr-2">${r.supName}</td><td class="py-1.5 pr-2 text-right font-mono">${fmtVes(r.ivaVes)}</td><td class="py-1.5 text-right font-mono font-bold text-[var(--primary)]">${fmtVes(r.retVes)}</td></tr>`).join('');
       document.getElementById('balBankVes').textContent = fmtVes(state.balances.bankVes);
       document.getElementById('balCashUsd').textContent = fmtUsd(state.balances.cashUsd);
       document.getElementById('balCxcUsd').textContent = fmtUsd(state.balances.cxcUsd);
       document.getElementById('balCxpUsd').textContent = fmtUsd(state.balances.cxpUsd);
       document.getElementById('balFxDiff').textContent = fmtVes(state.balances.fxDiffVes);
+      const vb = state.veBreakdown;
+      document.getElementById('veBreakdownGrid').innerHTML = [
+        ['Punto Venta Bs', fmtVes(vb.posBs)], ['Pago Móvil Bs', fmtVes(vb.pmBs)], ['Efectivo Bs', fmtVes(vb.cashBs)],
+        ['Efectivo USD', fmtUsd(vb.cashUsd)], ['Zelle / USDT', fmtUsd(vb.zelleUsd)], ['Euros (€ BCV)', '€' + vb.eur.toFixed(2)], ['Cashea / CxC', fmtUsd(vb.creditUsd)]
+      ].map(([lbl,val])=>`<div class="p-2 rounded bg-[var(--background)] border border-[var(--border)]"><div class="text-[var(--muted-foreground)]">${lbl}</div><div class="font-bold mt-0.5">${val}</div></div>`).join('');
       document.getElementById('cxcTable').innerHTML = !state.cxc.length ? '<tr><td colspan="5" class="py-2 text-center text-[var(--muted-foreground)]">Vende a crédito en POS para probar CxC + FX.</td></tr>' : state.cxc.map((c,i)=>`<tr class="border-b border-[var(--border)]"><td class="py-1.5 pr-2 font-mono">${c.docNo}</td><td class="py-1.5 pr-2">${c.custName}</td><td class="py-1.5 pr-2 text-right font-mono">${fmtUsd(c.amountUsd)}</td><td class="py-1.5 pr-2 text-right font-mono">${c.originRate.toFixed(2)}</td><td class="py-1.5 text-right">${c.status==='PENDIENTE'?`<button onclick="collectCxc(${i})" class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)]">Cobrar Hoy</button>`:'<span class="text-[var(--success)] font-bold">Cobrada</span>'}</td></tr>`).join('');
 
       // Accounting & P&G
@@ -979,6 +1041,26 @@
       document.getElementById('tasksTable').innerHTML = !state.tasks.length ? '<tr><td colspan="5" class="py-2 text-center text-[var(--muted-foreground)]">Ficha un turno (M10) o emite una venta (M2) para generar tareas automáticas.</td></tr>' : state.tasks.map((t,i)=>`<tr class="border-b border-[var(--border)]"><td class="py-1.5 pr-2 font-mono font-bold">${t.id}</td><td class="py-1.5 pr-2">${t.title}</td><td class="py-1.5 pr-2 font-mono">${t.role}</td><td class="py-1.5 pr-2 font-semibold ${t.status==='ESCALADA SLA'?'text-[var(--error)]':t.status==='COMPLETADA'?'text-[var(--success)]':''}">${t.status}</td><td class="py-1.5 text-right space-x-1">${t.status!=='COMPLETADA'?`<button onclick="completeTaskUi(${i})" class="px-1.5 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)]">Completar</button><button onclick="escalateTaskUi(${i})" class="px-1.5 py-0.5 rounded border border-[var(--border)] text-[var(--error)]">SLA</button>`:'✓'}</td></tr>`).join('');
       document.getElementById('approvalsList').innerHTML = !state.approvals.length ? '<div class="text-[var(--muted-foreground)]">Sin solicitudes pendientes.</div>' : state.approvals.map((a,i)=>`<div class="p-2 rounded bg-[var(--background)] border border-[var(--border)] flex justify-between items-center gap-2"><div><div class="font-bold">${a.id} · ${a.type} ($${a.amount})</div><div class="text-[var(--muted-foreground)]">Aprueba: <strong>${a.approver}</strong> · ${a.status}</div></div>${a.status==='PENDIENTE'?`<div class="space-x-1 shrink-0"><button onclick="decideApprovalUi(${i},true)" class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)]">✓</button><button onclick="decideApprovalUi(${i},false)" class="px-2 py-0.5 rounded border border-[var(--border)] text-[var(--error)]">✕</button></div>`:''}</div>`).join('');
 
+      // Active Alerts Engine + Sidebar Badges + Deep-Link Center
+      const alerts = [];
+      if (state.cashDiscrepancy) alerts.push({ sev: 'CRITICAL', tab: 'treasury', title: 'Descuadre en Cierre de Caja Ciego', detail: state.cashDiscrepancy, cta: 'Auditar caja →' });
+      state.fiscalDocs.filter(d => d.adapter === 'CONTINGENCIA' && d.type === 'FACTURA').forEach(d => alerts.push({ sev: 'CRITICAL', tab: 'fiscal', title: `Contingencia SENIAT pendiente PDF: ${d.docNo}`, detail: 'Art. 7 PA 00093: reportar al día siguiente.', cta: 'Reportar →' }));
+      state.inventory.filter(p => p.stock <= p.min).forEach(p => alerts.push({ sev: 'WARNING', tab: 'inventory', title: `Stock crítico: ${p.sku} (${p.name})`, detail: `Quedan ${p.stock} uds (mínimo ${p.min}).`, cta: 'Reponer →' }));
+      state.tasks.filter(t => t.status === 'ESCALADA SLA').forEach(t => alerts.push({ sev: 'CRITICAL', tab: 'ops', title: `SLA Vencido: ${t.title}`, detail: `Rol ${t.role} · Escalada al supervisor.`, cta: 'Resolver →' }));
+      state.approvals.filter(a => a.status === 'PENDIENTE').forEach(a => alerts.push({ sev: 'WARNING', tab: 'ops', title: `Aprobación retenida: ${a.type} ($${a.amount})`, detail: `Requiere firma de ${a.approver}.`, cta: 'Aprobar →' }));
+      state.shifts.filter(s => s.status === 'PROGRAMADO').forEach(s => alerts.push({ sev: 'WARNING', tab: 'shifts', title: `Turno sin fichar: ${s.name}`, detail: `Turno ${s.type} (${s.role}) pendiente de check-in QR/GPS.`, cta: 'Ver turno →' }));
+
+      document.getElementById('alertsSummaryBadge').textContent = `${alerts.length} alertas activas`;
+      document.getElementById('alertsCenterList').innerHTML = !alerts.length
+        ? '<div class="text-[var(--success)] font-medium">✓ Todo cuadrado y sincronizado. Cero descuadres activos.</div>'
+        : alerts.map(a => `<div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] flex justify-between items-center gap-2"><div><span class="font-bold ${a.sev==='CRITICAL'?'text-[var(--error)]':'text-[var(--warning)]'}">[${a.sev==='CRITICAL'?'CRÍTICO':'AVISO'}]</span> <strong>${a.title}</strong> — <span class="text-[var(--muted-foreground)]">${a.detail}</span></div><button onclick="switchTab('${a.tab}')" class="shrink-0 px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">${a.cta}</button></div>`).join('');
+
+      const counts = { inventory: 0, fiscal: 0, treasury: 0, shifts: 0, ops: 0 };
+      alerts.forEach(a => { if (counts[a.tab] !== undefined) counts[a.tab]++; });
+      const setBadge = (id, n) => { const el = document.getElementById(id); if (!el) return; if (n > 0) { el.textContent = n; el.classList.remove('hidden'); } else el.classList.add('hidden'); };
+      setBadge('badge-all', alerts.length);
+      Object.entries(counts).forEach(([k,v]) => setBadge('badge-' + k, v));
+
       // Audit Log
       document.getElementById('auditTable').innerHTML = state.auditLog.slice(0,15).map(a=>`<tr class="border-b border-[var(--border)]"><td class="py-1 pr-2 font-mono">${a.time}</td><td class="py-1 pr-2 font-semibold text-[var(--primary)]">${a.mod}</td><td class="py-1 pr-2">${a.msg}</td><td class="py-1 text-right font-mono text-[var(--muted-foreground)]">${a.hash}</td></tr>`).join('');
 
@@ -1001,10 +1083,17 @@
     document.getElementById('industrySelect').addEventListener('change', (e) => loadIndustry(e.target.value));
     document.getElementById('adapterSelect').addEventListener('change', (e) => { state.adapter = e.target.value; emitEvent('M3', `Adaptador cambiado a ${state.adapter}`); renderAll(); });
     document.getElementById('bcvRateInput').addEventListener('input', (e) => { state.bcvRate = parseFloat(e.target.value) || 1; renderAll(); });
+    document.getElementById('eurRateInput').addEventListener('input', (e) => { state.eurRate = parseFloat(e.target.value) || 1; renderAll(); });
+    document.getElementById('bcvPushBtn').addEventListener('click', () => {
+      state.bcvRate = Number((state.bcvRate + 1.35).toFixed(2));
+      state.eurRate = Number((state.eurRate + 1.48).toFixed(2));
+      document.getElementById('bcvRateInput').value = state.bcvRate;
+      document.getElementById('eurRateInput').value = state.eurRate;
+      emitEvent('BCV-CRON', `Push automático 17:45 VET: USD Bs.${state.bcvRate} | EUR Bs.${state.eurRate} (sin recarga manual).`);
+      renderAll();
+    });
     document.getElementById('speToggleBtn').addEventListener('click', () => { state.isSpe = !state.isSpe; document.getElementById('speStatus').textContent = state.isSpe ? 'SÍ' : 'NO'; renderCartTotals(); });
-    document.getElementById('payVes').addEventListener('input', renderCartTotals);
-    document.getElementById('payUsd').addEventListener('input', renderCartTotals);
-    document.getElementById('payCredit').addEventListener('input', renderCartTotals);
+    document.querySelectorAll('.pay-in').forEach(el => el.addEventListener('input', renderCartTotals));
     document.getElementById('fillAllVes').addEventListener('click', () => autoFillPayment('ves'));
     document.getElementById('fillAllUsd').addEventListener('click', () => autoFillPayment('usd'));
     document.getElementById('fillMixed').addEventListener('click', () => autoFillPayment('mixed'));
@@ -1047,8 +1136,10 @@
     document.getElementById('runBlindCloseBtn').addEventListener('click', () => {
       const dUsd = (parseFloat(document.getElementById('blindUsd').value) || 0) - state.balances.cashUsd;
       const dVes = (parseFloat(document.getElementById('blindVes').value) || 0) - state.balances.bankVes;
-      document.getElementById('blindCloseResult').innerHTML = `Dif. USD: <strong>${fmtUsd(dUsd)}</strong> | Dif. Bs: <strong>${fmtVes(dVes)}</strong> — ${Math.abs(dUsd)<0.01&&Math.abs(dVes)<0.01?'<span class="text-[var(--success)]">CAJA CUADRADA</span>':'<span class="text-[var(--warning)]">REVISAR DESCUADRE</span>'}`;
-      emitEvent('M5', `Arqueo ciego ejecutado (Dif USD: ${fmtUsd(dUsd)}, Dif Bs: ${fmtVes(dVes)})`);
+      const ok = Math.abs(dUsd) < 0.05 && Math.abs(dVes) < 0.05;
+      state.cashDiscrepancy = ok ? null : `Faltante/Sobrante detectado: USD ${fmtUsd(dUsd)} | Bs ${fmtVes(dVes)}`;
+      document.getElementById('blindCloseResult').innerHTML = `Dif. USD: <strong>${fmtUsd(dUsd)}</strong> | Dif. Bs: <strong>${fmtVes(dVes)}</strong> — ${ok?'<span class="text-[var(--success)]">CAJA CUADRADA</span>':'<span class="text-[var(--error)]">DESCUADRE → ALERTA CRÍTICA ACTIVA</span>'}`;
+      emitEvent('M5', ok ? 'Arqueo ciego CUADRADO al 100%.' : `DESCUADRE en arqueo ciego (${state.cashDiscrepancy})`);
       renderAll();
     });
 
