@@ -1,0 +1,10 @@
+{
+  "name": "NúcleoERP VE · PWA Modular",
+  "short_name": "NúcleoERP",
+  "description": "ERP Administrativo, Contable VEN-NIF, Inventario Kardex y Facturación Digital SENIAT (PA 00093) Offline-First",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#2563eb",
+  "icons": []
+}

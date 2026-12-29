@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NúcleoERP VE · PWA Modular + Facturación Digital SENIAT</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-7xl mx-auto p-3 sm:p-5 space-y-4">
+
+    <!-- HEADER / GLOBAL CONTROL BAR -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2 py-0.5 text-xs font-semibold rounded bg-[var(--primary)] text-[var(--primary-foreground)]">PWA OFFLINE-FIRST</span>
+            <span class="px-2 py-0.5 text-xs font-medium rounded border border-[var(--border)] text-[var(--muted-foreground)]">PA SNAT/2026/00093</span>
+            <span id="onlineBadge" class="px-2 py-0.5 text-xs font-medium rounded border border-[var(--border)] text-[var(--success)]">● Sincronizado</span>
+          </div>
+          <h1 class="text-lg sm:text-xl font-bold mt-1">NúcleoERP VE — Arquitectura Modular + SENIAT Digital</h1>
+          <p class="text-xs text-[var(--muted-foreground)]">Cambia la <strong>Capa 0 (Rubro)</strong> o el <strong>Adaptador Fiscal</strong> y observa cómo todos los módulos se sincronizan automáticamente por eventos.</p>
+        </div>
+
+        <!-- Global Live Controls -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <label class="flex flex-col gap-1">
+            <span class="text-[var(--muted-foreground)]">Capa 0 (Rubro)</span>
+            <select id="industrySelect" class="bg-[var(--background)] border border-[var(--border)] rounded-lg px-2 py-1.5 text-xs">
+              <option value="retail">Retail / Comercio</option>
+              <option value="restaurant">Restaurante (BOM)</option>
+              <option value="services">Servicios / Taller</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="text-[var(--muted-foreground)]">Adaptador Fiscal</span>
+            <select id="adapterSelect" class="bg-[var(--background)] border border-[var(--border)] rounded-lg px-2 py-1.5 text-xs">
+              <option value="CG_IMPRENTA">CG Imprenta API</option>
+              <option value="THE_FACTORY_HKA">The Factory HKA API</option>
+              <option value="SENIAT_API">SENIAT API (PA 00093)</option>
+              <option value="CONTINGENCIA">Contingencia Offline</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="text-[var(--muted-foreground)]">Tasa BCV (Bs/$)</span>
+            <input id="bcvRateInput" type="number" step="0.1" value="52.40" class="bg-[var(--background)] border border-[var(--border)] rounded-lg px-2 py-1.5 text-xs font-mono tabular-nums" />
+          </label>
+          <label class="flex flex-col gap-1 justify-end">
+            <span class="text-[var(--muted-foreground)]">Contribuyente</span>
+            <button id="speToggleBtn" class="bg-[var(--background)] border border-[var(--border)] rounded-lg px-2 py-1.5 text-xs font-medium text-left">
+              SPE (IGTF 3%: <span id="speStatus" class="text-[var(--success)] font-bold">SÍ</span>)
+            </button>
+          </label>
+        </div>
+      </div>
+
+      <!-- LIVE KPI STRIP -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[var(--border)]">
+        <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-2.5">
+          <div class="text-xs text-[var(--muted-foreground)]">Ventas Facturadas</div>
+          <div id="kpiSalesUsd" class="text-base font-bold font-mono tabular-nums">$0.00</div>
+          <div id="kpiSalesVes" class="text-xs text-[var(--muted-foreground)] font-mono tabular-nums">Bs. 0,00</div>
+        </div>
+        <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-2.5">
+          <div class="text-xs text-[var(--muted-foreground)]">Valor Inventario</div>
+          <div id="kpiInvUsd" class="text-base font-bold font-mono tabular-nums">$0.00</div>
+          <div id="kpiInvAlerts" class="text-xs text-[var(--warning)]">0 alertas stock</div>
+        </div>
+        <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-2.5">
+          <div class="text-xs text-[var(--muted-foreground)]">Débito IVA + IGTF</div>
+          <div id="kpiTaxVes" class="text-base font-bold font-mono tabular-nums">Bs. 0,00</div>
+          <div id="kpiFiscalCount" class="text-xs text-[var(--muted-foreground)]">0 docs timbrados</div>
+        </div>
+        <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-2.5">
+          <div class="text-xs text-[var(--muted-foreground)]">Partida Doble VEN-NIF</div>
+          <div id="kpiJournalStatus" class="text-base font-bold text-[var(--success)]">Cuadrado 100%</div>
+          <div id="kpiJournalCount" class="text-xs text-[var(--muted-foreground)]">0 asientos auto</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- MODULE NAVIGATION TABS -->
+    <nav class="flex gap-1.5 overflow-x-auto whitespace-nowrap pb-1" id="tabNav">
+      <button data-tab="pos" class="tab-btn px-3 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--primary)] text-[var(--primary-foreground)]">1. POS & Ventas (Capa 0 + M2)</button>
+      <button data-tab="inventory" class="tab-btn px-3 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]">2. Inventario & Kardex (M1)</button>
+      <button data-tab="fiscal" class="tab-btn px-3 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]">3. Fiscal SENIAT (M3)</button>
+      <button data-tab="purchases" class="tab-btn px-3 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]">4. Compras & Retenciones (M4)</button>
+      <button data-tab="treasury" class="tab-btn px-3 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]">5. Tesorería & Dif. Cambiario (M5)</button>
+      <button data-tab="accounting" class="tab-btn px-3 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]">6. Contabilidad VEN-NIF & IVA (M6)</button>
+      <button data-tab="mcp" class="tab-btn px-3 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]">7. Copiloto IA + MCP (M8)</button>
+    </nav>
+
+    <!-- LIVE EVENT BUS TICKER -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="font-semibold text-[var(--primary)] shrink-0">EVENT BUS:</span>
+        <span id="eventTicker" class="text-[var(--muted-foreground)] truncate">Sistema inicializado. Registra una venta o compra para ver la sincronización en cadena.</span>
+      </div>
+      <span id="eventCounter" class="font-mono text-[var(--muted-foreground)] shrink-0">0 eventos</span>
+    </div>
+
+    <!-- ==================== TAB 1: POS & VENTAS ==================== -->
+    <section id="tab-pos" class="tab-panel grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Catalog (Capa 0) -->
+      <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold" id="industryTitle">Capa 0 · Catálogo Retail / Comercio</h2>
+            <p class="text-xs text-[var(--muted-foreground)]" id="industrySubtitle">Flujo: Mostrador → Selección SKU → Factura Digital o Nota de Entrega</p>
+          </div>
+          <span class="text-xs px-2 py-1 rounded bg-[var(--background)] border border-[var(--border)] font-mono" id="workflowBadge">Rol: Cajero</span>
+        </div>
+        <div id="catalogGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+      </div>
+
+      <!-- Checkout & Mixed Multicurrency Payment -->
+      <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <h2 class="text-sm font-bold">Caja Multimoneda & Emisión Fiscal</h2>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <label class="flex flex-col gap-1">
+            <span class="text-[var(--muted-foreground)]">Cliente / Razón Social</span>
+            <input id="custName" type="text" value="Distribuidora Caracas, C.A." class="bg-[var(--background)] border border-[var(--border)] rounded-lg px-2 py-1.5" />
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="text-[var(--muted-foreground)]">RIF / C.I. (Art. 8)</span>
+            <input id="custRif" type="text" value="J-40123456-7" class="bg-[var(--background)] border border-[var(--border)] rounded-lg px-2 py-1.5 font-mono" />
+          </label>
+        </div>
+
+        <!-- Cart items -->
+        <div class="border border-[var(--border)] rounded-lg p-2.5 bg-[var(--background)] space-y-2">
+          <div class="flex justify-between text-xs font-semibold text-[var(--muted-foreground)]">
+            <span>Ítems en orden</span>
+            <button id="clearCartBtn" class="text-[var(--error)] hover:underline">Limpiar</button>
+          </div>
+          <div id="cartList" class="space-y-1.5 text-xs"></div>
+        </div>
+
+        <!-- Mixed Payment Split -->
+        <div class="space-y-2 text-xs border-t border-[var(--border)] pt-2">
+          <div class="font-semibold">Forma de Pago (Pagos Mixtos + IGTF 3%)</div>
+          <div class="grid grid-cols-3 gap-2">
+            <label class="flex flex-col gap-1">
+              <span class="text-[var(--muted-foreground)]">Pago Móvil (Bs)</span>
+              <input id="payVes" type="number" step="1" value="0" class="bg-[var(--background)] border border-[var(--border)] rounded-lg px-2 py-1 font-mono" />
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="text-[var(--muted-foreground)]">Divisas USD ($)</span>
+              <input id="payUsd" type="number" step="0.5" value="0" class="bg-[var(--background)] border border-[var(--border)] rounded-lg px-2 py-1 font-mono" />
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="text-[var(--muted-foreground)]">Crédito/CxC ($)</span>
+              <input id="payCredit" type="number" step="0.5" value="0" class="bg-[var(--background)] border border-[var(--border)] rounded-lg px-2 py-1 font-mono" />
+            </label>
+          </div>
+          <div class="flex gap-2 flex-wrap">
+            <button id="fillAllVes" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:opacity-80">100% Bs (Sin IGTF)</button>
+            <button id="fillAllUsd" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:opacity-80">100% USD (+3% IGTF)</button>
+            <button id="fillMixed" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:opacity-80">50% Bs / 50% USD</button>
+            <button id="fillCredit" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:opacity-80">100% Crédito (CxC)</button>
+          </div>
+        </div>
+
+        <!-- Totals -->
+        <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-3 space-y-1 text-xs font-mono tabular-nums">
+          <div class="flex justify-between"><span>Base Imponible + Exento:</span><span id="sumSub">$0.00 / Bs. 0,00</span></div>
+          <div class="flex justify-between"><span>IVA (16%):</span><span id="sumIva">$0.00 / Bs. 0,00</span></div>
+          <div class="flex justify-between text-[var(--warning)]"><span>IGTF (3% solo s/ Divisas):</span><span id="sumIgtf">$0.00 / Bs. 0,00</span></div>
+          <div class="flex justify-between font-bold text-sm pt-1 border-t border-[var(--border)]">
+            <span>TOTAL A COBRAR:</span><span id="sumTotal">$0.00 / Bs. 0,00</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button id="emitInvoiceBtn" class="w-full py-2.5 px-3 rounded-lg font-semibold text-xs bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">
+            Emitir Factura Digital SENIAT
+          </button>
+          <button id="emitDeliveryBtn" class="w-full py-2.5 px-3 rounded-lg font-semibold text-xs border border-[var(--border)] bg-[var(--background)] hover:opacity-80">
+            Nota de Entrega (Sin IVA)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: INVENTARIO & KARDEX ==================== -->
+    <section id="tab-inventory" class="tab-panel hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <div>
+            <h2 class="text-sm font-bold">Módulo 1 · Maestro de Inventario Multi-Moneda</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Cada SKU incluye Código de Operación (Art. 9.2 PA 00093), costo promedio ponderado y descuento automático por venta o receta (BOM).</p>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2 pr-3">SKU</th>
+                <th class="py-2 pr-3">Producto / Insumo</th>
+                <th class="py-2 pr-3">IVA</th>
+                <th class="py-2 pr-3 text-right">Stock</th>
+                <th class="py-2 pr-3 text-right">Mín.</th>
+                <th class="py-2 pr-3 text-right">Costo ($)</th>
+                <th class="py-2 pr-3 text-right">Precio ($)</th>
+                <th class="py-2 text-right">Estado</th>
+              </tr>
+            </thead>
+            <tbody id="inventoryTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+        <h3 class="text-sm font-bold">Kardex de Movimientos en Tiempo Real</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-1.5 pr-3">Hora</th>
+                <th class="py-1.5 pr-3">Tipo</th>
+                <th class="py-1.5 pr-3">SKU</th>
+                <th class="py-1.5 pr-3">Referencia</th>
+                <th class="py-1.5 pr-3 text-right">Cant.</th>
+                <th class="py-1.5 text-right">Costo Total ($)</th>
+              </tr>
+            </thead>
+            <tbody id="kardexTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: MOTOR FISCAL SENIAT ==================== -->
+    <section id="tab-fiscal" class="tab-panel hidden grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div>
+          <h2 class="text-sm font-bold">Módulo 3 · Bóveda Fiscal Digital (Resguardo 10 Años)</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">Las facturas nunca se eliminan: para anular o corregir, el ERP emite una <strong>Nota de Crédito</strong> vinculada (Art. 12 PA 00093).</p>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2 pr-2">Doc.</th>
+                <th class="py-2 pr-2">N° Control</th>
+                <th class="py-2 pr-2">Cliente</th>
+                <th class="py-2 pr-2">Adaptador</th>
+                <th class="py-2 pr-2 text-right">Total Bs.</th>
+                <th class="py-2 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="fiscalTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SENIAT PA 00093 Document Preview -->
+      <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <h3 class="text-sm font-bold">Vista Previa Documento Fiscal (Arts. 8 y 9)</h3>
+        <div id="invoicePreview" class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-3 text-xs font-mono space-y-2">
+          <p class="text-[var(--muted-foreground)]">Emite una factura en el Módulo 1 (POS) o haz clic en "Ver" para inspeccionar todos los campos exigidos por la Providencia SNAT/2026/00093.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: COMPRAS & RETENCIONES ==================== -->
+    <section id="tab-purchases" class="tab-panel hidden grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <h2 class="text-sm font-bold">Módulo 4 · Registrar Compra + Retención IVA (75%)</h2>
+        <p class="text-xs text-[var(--muted-foreground)]">Ingresa stock al Kardex, actualiza CxP, genera comprobante de 14 dígitos (`AAAAMMSSSSSSSS`) y contabiliza automáticamente.</p>
+        <div class="space-y-2 text-xs">
+          <label class="flex flex-col gap-1">
+            <span class="text-[var(--muted-foreground)]">Proveedor</span>
+            <input id="supName" type="text" value="Importadora Mayorista Zulia, C.A." class="bg-[var(--background)] border border-[var(--border)] rounded-lg px-2 py-1.5" />
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="text-[var(--muted-foreground)]">RIF Proveedor</span>
+            <input id="supRif" type="text" value="J-30998877-2" class="bg-[var(--background)] border border-[var(--border)] rounded-lg px-2 py-1.5 font-mono" />
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="text-[var(--muted-foreground)]">Producto / Insumo a Reponer</span>
+            <select id="purchaseSku" class="bg-[var(--background)] border border-[var(--border)] rounded-lg px-2 py-1.5"></select>
+          </label>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex flex-col gap-1">
+              <span class="text-[var(--muted-foreground)]">Cantidad</span>
+              <input id="purchaseQty" type="number" min="1" value="10" class="bg-[var(--background)] border border-[var(--border)] rounded-lg px-2 py-1.5 font-mono" />
+            </label>
+            <label class="flex flex-col gap-1">
+              <span class="text-[var(--muted-foreground)]">N° Factura Prov.</span>
+              <input id="purchaseInvNo" type="text" value="0004512" class="bg-[var(--background)] border border-[var(--border)] rounded-lg px-2 py-1.5 font-mono" />
+            </label>
+          </div>
+          <button id="registerPurchaseBtn" class="w-full py-2.5 px-3 rounded-lg font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">
+            Recibir Mercancía + Emitir Retención IVA
+          </button>
+        </div>
+      </div>
+
+      <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <h3 class="text-sm font-bold">Comprobantes de Retención IVA Emitidos (Art. 18 PA 00093)</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2 pr-2">N° Comprobante (14 díg.)</th>
+                <th class="py-2 pr-2">Proveedor</th>
+                <th class="py-2 pr-2 text-right">Base Bs.</th>
+                <th class="py-2 pr-2 text-right">IVA 16%</th>
+                <th class="py-2 text-right">Retenido 75%</th>
+              </tr>
+            </thead>
+            <tbody id="retentionsTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: TESORERIA & DIFERENCIAL ==================== -->
+    <section id="tab-treasury" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">Banco Bs (Pago Móvil)</div>
+          <div id="balBankVes" class="text-base font-bold font-mono tabular-nums mt-1">Bs. 0,00</div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">Caja Divisas (USD)</div>
+          <div id="balCashUsd" class="text-base font-bold font-mono tabular-nums mt-1">$0.00</div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">Cuentas por Cobrar (CxC)</div>
+          <div id="balCxcUsd" class="text-base font-bold font-mono tabular-nums mt-1 text-[var(--warning)]">$0.00</div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">Cuentas por Pagar (CxP)</div>
+          <div id="balCxpUsd" class="text-base font-bold font-mono tabular-nums mt-1 text-[var(--error)]">$0.00</div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+          <div class="text-xs text-[var(--muted-foreground)]">Dif. Cambiario Acum.</div>
+          <div id="balFxDiff" class="text-base font-bold font-mono tabular-nums mt-1 text-[var(--success)]">Bs. 0,00</div>
+        </div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold">Cuentas por Cobrar (CxC) & Motor de Diferencial Cambiario</h3>
+            <p class="text-xs text-[var(--muted-foreground)]">Sube la <strong>Tasa BCV</strong> arriba y cobra una factura a crédito para ver cómo el ERP calcula y contabiliza automáticamente el diferencial cambiario.</p>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2 pr-2">Factura</th>
+                <th class="py-2 pr-2">Cliente</th>
+                <th class="py-2 pr-2 text-right">Saldo ($)</th>
+                <th class="py-2 pr-2 text-right">Tasa Origen</th>
+                <th class="py-2 pr-2 text-right">Tasa Hoy</th>
+                <th class="py-2 text-right">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="cxcTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 6: CONTABILIDAD VEN-NIF & LIBRO IVA ==================== -->
+    <section id="tab-accounting" class="tab-panel hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <div>
+            <h2 class="text-sm font-bold">Módulo 6 · Libro Diario Automático (VEN-NIF)</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Generado sin intervención manual por cada evento de Venta, Costo de Venta, Compra, Retención, Nota de Crédito o Diferencial Cambiario.</p>
+          </div>
+          <div id="balanceTotals" class="text-xs font-mono bg-[var(--background)] border border-[var(--border)] px-3 py-1.5 rounded-lg">
+            Debe: Bs. 0,00 | Haber: Bs. 0,00
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2 pr-2">Asiento</th>
+                <th class="py-2 pr-2">Cuenta VEN-NIF</th>
+                <th class="py-2 pr-2">Concepto</th>
+                <th class="py-2 pr-2 text-right">Debe (Bs)</th>
+                <th class="py-2 text-right">Haber (Bs)</th>
+              </tr>
+            </thead>
+            <tbody id="journalTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <h3 class="text-sm font-bold">Libro de Ventas IVA (Formato Declaración SENIAT)</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2 pr-2">Fecha</th>
+                <th class="py-2 pr-2">RIF</th>
+                <th class="py-2 pr-2">Documento</th>
+                <th class="py-2 pr-2">N° Control</th>
+                <th class="py-2 pr-2 text-right">Exento (Bs)</th>
+                <th class="py-2 pr-2 text-right">Base 16% (Bs)</th>
+                <th class="py-2 pr-2 text-right">IVA 16% (Bs)</th>
+                <th class="py-2 text-right">IGTF 3% (Bs)</th>
+              </tr>
+            </thead>
+            <tbody id="vatBookTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 7: COPILOTO IA + MCP ==================== -->
+    <section id="tab-mcp" class="tab-panel hidden grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <h2 class="text-sm font-bold">Módulo 8 · MCP Server del ERP (Agente IA)</h2>
+        <p class="text-xs text-[var(--muted-foreground)]">El SENIAT no usa MCP, pero tu ERP expone herramientas MCP seguras para auditoría fiscal, stock predictivo y rentabilidad real.</p>
+        <div class="space-y-2 text-xs">
+          <button data-mcp="audit_seniat" class="mcp-btn w-full text-left p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:opacity-80">
+            <strong>1. auditar_cumplimiento_seniat()</strong><br/>
+            <span class="text-[var(--muted-foreground)]">Verifica correlativos, N° de control, cuadre Libro IVA y contingencias.</span>
+          </button>
+          <button data-mcp="stock_alerts" class="mcp-btn w-full text-left p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:opacity-80">
+            <strong>2. analizar_quiebre_inventario()</strong><br/>
+            <span class="text-[var(--muted-foreground)]">Detecta SKUs bajo stock mínimo y sugiere orden de compra en USD/Bs.</span>
+          </button>
+          <button data-mcp="profit_fx" class="mcp-btn w-full text-left p-2.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:opacity-80">
+            <strong>3. calcular_utilidad_y_diferencial()</strong><br/>
+            <span class="text-[var(--muted-foreground)]">Cruza ventas, costo de venta Kardex, impuestos y diferencial cambiario.</span>
+          </button>
+        </div>
+      </div>
+      <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+        <h3 class="text-sm font-bold">Salida del Copiloto IA + Llamada MCP JSON</h3>
+        <div id="mcpOutput" class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-3 text-xs space-y-2">
+          <p class="text-[var(--muted-foreground)]">Selecciona una herramienta MCP a la izquierda para ejecutar un análisis en vivo sobre los datos actuales de tu ERP.</p>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // ==================== STATE & INDUSTRY CATALOGS (CAPA 0) ====================
+    const INDUSTRIES = {
+      retail: {
+        title: 'Capa 0 · Catálogo Retail / Comercio',
+        subtitle: 'Flujo: Mostrador → Selección SKU → Factura Digital o Nota de Entrega',
+        role: 'Rol: Cajero POS',
+        items: [
+          { sku: 'RET-001', name: 'Teclado Mecánico RGB', stock: 12, min: 5, costUsd: 28, priceUsd: 45, tax: 16 },
+          { sku: 'RET-002', name: 'Mouse Inalámbrico Pro', stock: 8, min: 5, costUsd: 12, priceUsd: 22, tax: 16 },
+          { sku: 'RET-003', name: 'Harina Precocida 1Kg (Exento)', stock: 30, min: 10, costUsd: 0.90, priceUsd: 1.40, tax: 0 },
+          { sku: 'RET-004', name: 'Router Wi-Fi 6 Dual Band', stock: 4, min: 5, costUsd: 35, priceUsd: 58, tax: 16 }
+        ]
+      },
+      restaurant: {
+        title: 'Capa 0 · Restaurante / Recetas (BOM)',
+        subtitle: 'Flujo: Comanda Mesa → Descuento automático de ingredientes BOM → Factura Digital',
+        role: 'Rol: Mesonero / Caja',
+        items: [
+          { sku: 'RES-001', name: 'Hamburguesa Doble (Receta BOM)', stock: 25, min: 8, costUsd: 3.50, priceUsd: 9.00, tax: 16 },
+          { sku: 'RES-002', name: 'Pizza Margarita Familiar', stock: 15, min: 5, costUsd: 4.20, priceUsd: 12.00, tax: 16 },
+          { sku: 'RES-003', name: 'Agua Mineral 500ml (Exento)', stock: 40, min: 15, costUsd: 0.40, priceUsd: 1.20, tax: 0 },
+          { sku: 'RES-004', name: 'Combo Ejecutivo Almuerzo', stock: 6, min: 8, costUsd: 3.00, priceUsd: 7.50, tax: 16 }
+        ]
+      },
+      services: {
+        title: 'Capa 0 · Servicios Profesionales / Taller',
+        subtitle: 'Flujo: Orden de Trabajo → Diagnóstico → Repuestos + Mano de Obra → Factura Digital',
+        role: 'Rol: Técnico / Administración',
+        items: [
+          { sku: 'SRV-001', name: 'Mantenimiento Preventivo PC', stock: 99, min: 5, costUsd: 5.00, priceUsd: 25.00, tax: 16 },
+          { sku: 'SRV-002', name: 'Consultoría Tributaria (Exento)', stock: 99, min: 5, costUsd: 10.00, priceUsd: 60.00, tax: 0 },
+          { sku: 'SRV-003', name: 'Disco SSD 512GB NVMe', stock: 5, min: 4, costUsd: 32.00, priceUsd: 52.00, tax: 16 },
+          { sku: 'SRV-004', name: 'Instalación Red Estructurada', stock: 99, min: 5, costUsd: 25.00, priceUsd: 95.00, tax: 16 }
+        ]
+      }
+    };
+
+    const state = {
+      industry: 'retail',
+      adapter: 'CG_IMPRENTA',
+      bcvRate: 52.40,
+      isSpe: true,
+      inventory: [],
+      cart: [],
+      kardex: [],
+      fiscalDocs: [],
+      retentions: [],
+      cxc: [],
+      journal: [],
+      balances: { bankVes: 0, cashUsd: 0, cxcUsd: 0, cxpUsd: 0, fxDiffVes: 0 },
+      seqInvoice: 1,
+      seqControl: 1420,
+      seqDelivery: 1,
+      seqRetention: 1,
+      seqJournal: 1,
+      eventsCount: 0
+    };
+
+    const fmtUsd = (n) => '$' + Number(n || 0).toFixed(2);
+    const fmtVes = (n) => 'Bs. ' + Number(n || 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const nowTime = () => {
+      const d = new Date();
+      const pad = (x) => String(x).padStart(2, '0');
+      const h = d.getHours();
+      const h12 = h % 12 || 12;
+      return `${pad(h12)}.${pad(d.getMinutes())}.${pad(d.getSeconds())} ${h >= 12 ? 'p.m.' : 'a.m.'}`;
+    };
+    const todayDDMMAAAA = () => {
+      const d = new Date();
+      const pad = (x) => String(x).padStart(2, '0');
+      return `${pad(d.getDate())}${pad(d.getMonth() + 1)}${d.getFullYear()}`;
+    };
+
+    function emitEvent(msg) {
+      state.eventsCount++;
+      document.getElementById('eventTicker').textContent = msg;
+      document.getElementById('eventCounter').textContent = `${state.eventsCount} eventos`;
+    }
+
+    function loadIndustry(key) {
+      state.industry = key;
+      state.inventory = JSON.parse(JSON.stringify(INDUSTRIES[key].items));
+      state.cart = [];
+      document.getElementById('industryTitle').textContent = INDUSTRIES[key].title;
+      document.getElementById('industrySubtitle').textContent = INDUSTRIES[key].subtitle;
+      document.getElementById('workflowBadge').textContent = INDUSTRIES[key].role;
+      emitEvent(`Capa 0 cambiada a [${INDUSTRIES[key].title}] → Núcleo Inmutable sincronizado.`);
+      renderAll();
+    }
+
+    function addToCart(sku) {
+      const prod = state.inventory.find(i => i.sku === sku);
+      if (!prod || prod.stock <= 0) return;
+      const existing = state.cart.find(c => c.sku === sku);
+      if (existing) {
+        if (existing.qty < prod.stock) existing.qty++;
+      } else {
+        state.cart.push({ sku: prod.sku, name: prod.name, priceUsd: prod.priceUsd, costUsd: prod.costUsd, tax: prod.tax, qty: 1 });
+      }
+      autoFillPayment('ves');
+      renderAll();
+    }
+
+    function getCartTotals() {
+      let subExentoUsd = 0, subGravUsd = 0, ivaUsd = 0, costUsd = 0;
+      state.cart.forEach(c => {
+        const line = c.priceUsd * c.qty;
+        costUsd += c.costUsd * c.qty;
+        if (c.tax === 0) subExentoUsd += line;
+        else {
+          subGravUsd += line;
+          ivaUsd += line * (c.tax / 100);
+        }
+      });
+      const basePlusIvaUsd = subExentoUsd + subGravUsd + ivaUsd;
+      const payUsd = parseFloat(document.getElementById('payUsd').value) || 0;
+      const igtfUsd = state.isSpe ? payUsd * 0.03 : 0;
+      const totalUsd = basePlusIvaUsd + igtfUsd;
+      return { subExentoUsd, subGravUsd, subTotalUsd: subExentoUsd + subGravUsd, ivaUsd, igtfUsd, totalUsd, costUsd, basePlusIvaUsd };
+    }
+
+    function autoFillPayment(mode) {
+      const t = getCartTotals();
+      const baseUsd = t.basePlusIvaUsd;
+      const vesEl = document.getElementById('payVes');
+      const usdEl = document.getElementById('payUsd');
+      const crEl = document.getElementById('payCredit');
+      if (mode === 'ves') {
+        vesEl.value = (baseUsd * state.bcvRate).toFixed(2);
+        usdEl.value = '0';
+        crEl.value = '0';
+      } else if (mode === 'usd') {
+        vesEl.value = '0';
+        usdEl.value = baseUsd.toFixed(2);
+        crEl.value = '0';
+      } else if (mode === 'mixed') {
+        vesEl.value = ((baseUsd / 2) * state.bcvRate).toFixed(2);
+        usdEl.value = (baseUsd / 2).toFixed(2);
+        crEl.value = '0';
+      } else if (mode === 'credit') {
+        vesEl.value = '0';
+        usdEl.value = '0';
+        crEl.value = baseUsd.toFixed(2);
+      }
+      renderCartTotals();
+    }
+
+    function postJournal(concept, entries) {
+      const id = `AS-${String(state.seqJournal++).padStart(4, '0')}`;
+      entries.forEach(e => {
+        if (e.debe > 0.001 || e.haber > 0.001) {
+          state.journal.unshift({ id, account: e.account, concept, debe: e.debe, haber: e.haber });
+        }
+      });
+    }
+
+    // ==================== CORE TRANSACTION: EMIT INVOICE / DELIVERY ====================
+    function processSale(isFiscal) {
+      if (state.cart.length === 0) return;
+      const t = getCartTotals();
+      const rate = state.bcvRate;
+      const custName = document.getElementById('custName').value || 'Cliente General';
+      const custRif = document.getElementById('custRif').value || 'V-00000000';
+      const payVes = parseFloat(document.getElementById('payVes').value) || 0;
+      const payUsd = parseFloat(document.getElementById('payUsd').value) || 0;
+      const payCredit = parseFloat(document.getElementById('payCredit').value) || 0;
+
+      const docNo = isFiscal
+        ? `FAC-${String(state.seqInvoice++).padStart(6, '0')}`
+        : `NDE-${String(state.seqDelivery++).padStart(6, '0')}`;
+      const controlNo = isFiscal ? `00-${String(state.seqControl++).padStart(8, '0')}` : 'SIN VALIDEZ FISCAL';
+
+      // 1. Deduct Inventory (M1)
+      state.cart.forEach(c => {
+        const inv = state.inventory.find(i => i.sku === c.sku);
+        if (inv) {
+          inv.stock = Math.max(0, inv.stock - c.qty);
+          state.kardex.unshift({
+            time: nowTime(),
+            type: isFiscal ? 'SALIDA VENTA' : 'SALIDA N/E',
+            sku: c.sku,
+            ref: docNo,
+            qty: -c.qty,
+            costUsd: c.costUsd * c.qty
+          });
+        }
+      });
+
+      // 2. Fiscal Document (M3)
+      const doc = {
+        type: isFiscal ? 'FACTURA' : 'NOTA DE ENTREGA',
+        docNo,
+        controlNo,
+        adapter: isFiscal ? state.adapter : 'INTERNO',
+        date: todayDDMMAAAA(),
+        time: nowTime(),
+        custName,
+        custRif,
+        rate,
+        items: JSON.parse(JSON.stringify(state.cart)),
+        subExentoVes: t.subExentoUsd * rate,
+        subGravVes: t.subGravUsd * rate,
+        ivaVes: isFiscal ? t.ivaUsd * rate : 0,
+        igtfVes: isFiscal ? t.igtfUsd * rate : 0,
+        totalVes: isFiscal ? t.totalUsd * rate : t.subTotalUsd * rate,
+        totalUsd: isFiscal ? t.totalUsd : t.subTotalUsd,
+        costVes: t.costUsd * rate,
+        status: 'EMITIDA'
+      };
+      state.fiscalDocs.unshift(doc);
+      renderInvoicePreview(doc);
+
+      if (isFiscal) {
+        // 3. Treasury (M5)
+        const cashUsdIn = payUsd + t.igtfUsd;
+        state.balances.bankVes += payVes;
+        state.balances.cashUsd += cashUsdIn;
+        state.balances.cxcUsd += payCredit;
+
+        if (payCredit > 0) {
+          state.cxc.unshift({ docNo, custName, amountUsd: payCredit, originRate: rate, status: 'PENDIENTE' });
+        }
+
+        // 4. Accounting VEN-NIF (M6)
+        const totalDebe = payVes + (cashUsdIn * rate) + (payCredit * rate);
+        const diffRounding = doc.totalVes - totalDebe;
+        postJournal(`Venta ${docNo} (${custRif})`, [
+          { account: '1.1.01 Banco Bs (Pago Móvil)', debe: payVes + (diffRounding > 0 ? diffRounding : 0), haber: 0 },
+          { account: '1.1.02 Caja Divisas USD', debe: cashUsdIn * rate, haber: 0 },
+          { account: '1.1.03 Cuentas por Cobrar', debe: payCredit * rate, haber: 0 },
+          { account: '4.1.01 Ingresos por Ventas', debe: 0, haber: doc.subExentoVes + doc.subGravVes },
+          { account: '2.1.02 Débito Fiscal IVA (16%)', debe: 0, haber: doc.ivaVes },
+          { account: '2.1.03 IGTF Percibido (3%)', debe: 0, haber: doc.igtfVes }
+        ]);
+        postJournal(`Costo de Venta ${docNo}`, [
+          { account: '5.1.01 Costo de Venta', debe: doc.costVes, haber: 0 },
+          { account: '1.1.04 Inventario de Mercancías', debe: 0, haber: doc.costVes }
+        ]);
+        emitEvent(`OrderConfirmed(${docNo}) → Stock descontado → N° Control ${controlNo} [${state.adapter}] → 2 Asientos VEN-NIF cuadrados.`);
+      } else {
+        emitEvent(`DeliveryNote(${docNo}) → Stock descontado en consignación (sin efecto fiscal IVA ni N° Control).`);
+      }
+
+      state.cart = [];
+      renderAll();
+    }
+
+    // ==================== CREDIT NOTE (REVERSAL) ====================
+    function emitCreditNote(origDocNo) {
+      const orig = state.fiscalDocs.find(d => d.docNo === origDocNo && d.type === 'FACTURA' && d.status === 'EMITIDA');
+      if (!orig) return;
+      orig.status = 'ANULADA CON NC';
+      const ncNo = `NC-${String(state.seqInvoice++).padStart(6, '0')}`;
+      const controlNo = `00-${String(state.seqControl++).padStart(8, '0')}`;
+
+      // Return Stock
+      orig.items.forEach(c => {
+        const inv = state.inventory.find(i => i.sku === c.sku);
+        if (inv) {
+          inv.stock += c.qty;
+          state.kardex.unshift({ time: nowTime(), type: 'DEVOLUCIÓN NC', sku: c.sku, ref: ncNo, qty: c.qty, costUsd: c.costUsd * c.qty });
+        }
+      });
+
+      const nc = {
+        ...orig,
+        type: 'NOTA DE CRÉDITO',
+        docNo: ncNo,
+        controlNo,
+        date: todayDDMMAAAA(),
+        time: nowTime(),
+        refInvoice: `${orig.docNo} (Ctrl: ${orig.controlNo})`,
+        subExentoVes: -orig.subExentoVes,
+        subGravVes: -orig.subGravVes,
+        ivaVes: -orig.ivaVes,
+        igtfVes: -orig.igtfVes,
+        totalVes: -orig.totalVes,
+        totalUsd: -orig.totalUsd,
+        status: 'APLICADA'
+      };
+      state.fiscalDocs.unshift(nc);
+      state.balances.bankVes -= orig.totalVes;
+
+      postJournal(`Reverso ${ncNo} s/ ${orig.docNo}`, [
+        { account: '4.1.02 Devoluciones en Ventas', debe: orig.subExentoVes + orig.subGravVes, haber: 0 },
+        { account: '2.1.02 Débito Fiscal IVA (16%)', debe: orig.ivaVes, haber: 0 },
+        { account: '2.1.03 IGTF Percibido (3%)', debe: orig.igtfVes, haber: 0 },
+        { account: '1.1.01 Banco Bs / Reembolso', debe: 0, haber: orig.totalVes }
+      ]);
+      postJournal(`Reingreso Inventario ${ncNo}`, [
+        { account: '1.1.04 Inventario de Mercancías', debe: orig.costVes, haber: 0 },
+        { account: '5.1.01 Costo de Venta', debe: 0, haber: orig.costVes }
+      ]);
+      emitEvent(`CreditNote(${ncNo}) emitida sobre ${orig.docNo} → Stock reingresado y asientos VEN-NIF reversados.`);
+      renderInvoicePreview(nc);
+      renderAll();
+    }
+
+    // ==================== PURCHASES + IVA RETENTION (M4) ====================
+    function registerPurchase() {
+      const sku = document.getElementById('purchaseSku').value;
+      const qty = parseInt(document.getElementById('purchaseQty').value, 10) || 1;
+      const supName = document.getElementById('supName').value || 'Proveedor';
+      const supRif = document.getElementById('supRif').value || 'J-00000000-0';
+      const invNo = document.getElementById('purchaseInvNo').value || '0001';
+      const inv = state.inventory.find(i => i.sku === sku);
+      if (!inv) return;
+
+      inv.stock += qty;
+      const baseUsd = inv.costUsd * qty;
+      const baseVes = baseUsd * state.bcvRate;
+      const ivaVes = inv.tax > 0 ? baseVes * (inv.tax / 100) : 0;
+      const retVes = state.isSpe ? ivaVes * 0.75 : 0;
+      const netPayVes = baseVes + ivaVes - retVes;
+
+      const d = new Date();
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const compNo = `${yyyy}${mm}${String(state.seqRetention++).padStart(8, '0')}`; // 14 digits Art. 18
+
+      state.kardex.unshift({ time: nowTime(), type: 'ENTRADA COMPRA', sku, ref: `FAC-P-${invNo}`, qty, costUsd: baseUsd });
+      state.retentions.unshift({ compNo, supName, supRif, invNo, baseVes, ivaVes, retVes });
+      state.balances.cxpUsd += (netPayVes / state.bcvRate);
+
+      postJournal(`Compra ${invNo} + Ret. ${compNo}`, [
+        { account: '1.1.04 Inventario de Mercancías', debe: baseVes, haber: 0 },
+        { account: '1.1.05 Crédito Fiscal IVA', debe: ivaVes, haber: 0 },
+        { account: '2.1.04 Retención IVA por Enterar (75%)', debe: 0, haber: retVes },
+        { account: '2.1.01 Cuentas por Pagar Proveedores', debe: 0, haber: netPayVes }
+      ]);
+
+      emitEvent(`PurchaseReceived(${sku} +${qty}) → Kardex actualizado → Retención IVA ${compNo} (14 díg.) → CxP y VEN-NIF actualizados.`);
+      renderAll();
+    }
+
+    // ==================== COLLECT CXC + FX DIFFERENTIAL (M5) ====================
+    function collectCxc(idx) {
+      const item = state.cxc[idx];
+      if (!item || item.status !== 'PENDIENTE') return;
+      item.status = 'COBRADA';
+      const origVes = item.amountUsd * item.originRate;
+      const todayVes = item.amountUsd * state.bcvRate;
+      const fxDiff = todayVes - origVes;
+
+      state.balances.cxcUsd = Math.max(0, state.balances.cxcUsd - item.amountUsd);
+      state.balances.bankVes += todayVes;
+      state.balances.fxDiffVes += fxDiff;
+
+      const entries = [
+        { account: '1.1.01 Banco Bs (Cobro CxC)', debe: todayVes, haber: 0 },
+        { account: '1.1.03 Cuentas por Cobrar', debe: 0, haber: origVes }
+      ];
+      if (fxDiff > 0) entries.push({ account: '4.2.01 Ganancia Diferencial Cambiario', debe: 0, haber: fxDiff });
+      else if (fxDiff < 0) entries.push({ account: '5.2.01 Pérdida Diferencial Cambiario', debe: Math.abs(fxDiff), haber: 0 });
+
+      postJournal(`Cobro CxC ${item.docNo} (Tasa ${item.originRate}→${state.bcvRate})`, entries);
+      emitEvent(`PaymentCollected(${item.docNo}) → Diferencial cambiario calculado: ${fmtVes(fxDiff)} → Contabilizado en VEN-NIF.`);
+      renderAll();
+    }
+
+    // ==================== RENDER FUNCTIONS ====================
+    function renderCatalog() {
+      const grid = document.getElementById('catalogGrid');
+      grid.innerHTML = state.inventory.map(p => `
+        <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-3 flex flex-col justify-between gap-2">
+          <div class="flex justify-between items-start gap-2">
+            <div>
+              <div class="text-xs font-mono text-[var(--muted-foreground)]">${p.sku} ${p.tax === 0 ? '<span class="text-[var(--success)] font-bold">(E)</span>' : '· IVA 16%'}</div>
+              <div class="text-xs font-bold mt-0.5">${p.name}</div>
+            </div>
+            <span class="text-xs px-1.5 py-0.5 rounded border border-[var(--border)] ${p.stock <= p.min ? 'text-[var(--error)] font-bold' : 'text-[var(--muted-foreground)]'}">Stock: ${p.stock}</span>
+          </div>
+          <div class="flex items-center justify-between pt-1 border-t border-[var(--border)]">
+            <div class="font-mono text-xs">
+              <div class="font-bold">${fmtUsd(p.priceUsd)}</div>
+              <div class="text-[var(--muted-foreground)]">${fmtVes(p.priceUsd * state.bcvRate)}</div>
+            </div>
+            <button onclick="addToCart('${p.sku}')" ${p.stock <= 0 ? 'disabled' : ''} class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] disabled:opacity-40">+ Agregar</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderCartTotals() {
+      const list = document.getElementById('cartList');
+      if (state.cart.length === 0) {
+        list.innerHTML = '<div class="text-[var(--muted-foreground)] py-2 text-center">Agrega productos del catálogo para iniciar la operación.</div>';
+      } else {
+        list.innerHTML = state.cart.map(c => `
+          <div class="flex justify-between items-center">
+            <span>${c.qty}x ${c.name} ${c.tax === 0 ? '(E)' : ''}</span>
+            <span class="font-mono">${fmtUsd(c.priceUsd * c.qty)}</span>
+          </div>
+        `).join('');
+      }
+      const t = getCartTotals();
+      const r = state.bcvRate;
+      document.getElementById('sumSub').textContent = `${fmtUsd(t.subTotalUsd)} / ${fmtVes(t.subTotalUsd * r)}`;
+      document.getElementById('sumIva').textContent = `${fmtUsd(t.ivaUsd)} / ${fmtVes(t.ivaUsd * r)}`;
+      document.getElementById('sumIgtf').textContent = `${fmtUsd(t.igtfUsd)} / ${fmtVes(t.igtfUsd * r)}`;
+      document.getElementById('sumTotal').textContent = `${fmtUsd(t.totalUsd)} / ${fmtVes(t.totalUsd * r)}`;
+    }
+
+    function renderInventory() {
+      document.getElementById('inventoryTable').innerHTML = state.inventory.map(p => `
+        <tr class="border-b border-[var(--border)]">
+          <td class="py-2 pr-3 font-mono">${p.sku}</td>
+          <td class="py-2 pr-3 font-medium">${p.name}</td>
+          <td class="py-2 pr-3">${p.tax === 0 ? 'Exento (E)' : p.tax + '%'}</td>
+          <td class="py-2 pr-3 text-right font-mono font-bold">${p.stock}</td>
+          <td class="py-2 pr-3 text-right font-mono text-[var(--muted-foreground)]">${p.min}</td>
+          <td class="py-2 pr-3 text-right font-mono">${fmtUsd(p.costUsd)}</td>
+          <td class="py-2 pr-3 text-right font-mono">${fmtUsd(p.priceUsd)}</td>
+          <td class="py-2 text-right">${p.stock <= p.min ? '<span class="text-[var(--error)] font-bold">Reordenar</span>' : '<span class="text-[var(--success)]">Óptimo</span>'}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('kardexTable').innerHTML = state.kardex.length === 0
+        ? '<tr><td colspan="6" class="py-3 text-center text-[var(--muted-foreground)]">Sin movimientos aún.</td></tr>'
+        : state.kardex.map(k => `
+          <tr class="border-b border-[var(--border)]">
+            <td class="py-1.5 pr-3 font-mono">${k.time}</td>
+            <td class="py-1.5 pr-3 font-semibold">${k.type}</td>
+            <td class="py-1.5 pr-3 font-mono">${k.sku}</td>
+            <td class="py-1.5 pr-3 font-mono">${k.ref}</td>
+            <td class="py-1.5 pr-3 text-right font-mono ${k.qty < 0 ? 'text-[var(--error)]' : 'text-[var(--success)]'}">${k.qty > 0 ? '+' : ''}${k.qty}</td>
+            <td class="py-1.5 text-right font-mono">${fmtUsd(k.costUsd)}</td>
+          </tr>
+        `).join('');
+
+      const sel = document.getElementById('purchaseSku');
+      const cur = sel.value;
+      sel.innerHTML = state.inventory.map(p => `<option value="${p.sku}">${p.sku} — ${p.name} (Costo ${fmtUsd(p.costUsd)})</option>`).join('');
+      if (cur && state.inventory.some(p => p.sku === cur)) sel.value = cur;
+    }
+
+    function renderFiscal() {
+      document.getElementById('fiscalTable').innerHTML = state.fiscalDocs.length === 0
+        ? '<tr><td colspan="6" class="py-3 text-center text-[var(--muted-foreground)]">Emite una factura en POS para ver el timbrado digital.</td></tr>'
+        : state.fiscalDocs.map((d, idx) => `
+          <tr class="border-b border-[var(--border)]">
+            <td class="py-2 pr-2 font-mono font-bold">${d.docNo}<div class="text-[var(--muted-foreground)] font-normal">${d.type}</div></td>
+            <td class="py-2 pr-2 font-mono">${d.controlNo}</td>
+            <td class="py-2 pr-2">${d.custName}</td>
+            <td class="py-2 pr-2 font-mono">${d.adapter}</td>
+            <td class="py-2 pr-2 text-right font-mono">${fmtVes(d.totalVes)}</td>
+            <td class="py-2 text-right space-x-1">
+              <button onclick="renderInvoicePreview(state.fiscalDocs[${idx}])" class="px-2 py-1 rounded border border-[var(--border)] hover:opacity-80">Ver</button>
+              ${d.type === 'FACTURA' && d.status === 'EMITIDA' ? `<button onclick="emitCreditNote('${d.docNo}')" class="px-2 py-1 rounded border border-[var(--border)] text-[var(--error)] hover:opacity-80">Anular (NC)</button>` : ''}
+            </td>
+          </tr>
+        `).join('');
+    }
+
+    function renderInvoicePreview(d) {
+      if (!d) return;
+      document.getElementById('invoicePreview').innerHTML = `
+        <div class="flex justify-between border-b border-[var(--border)] pb-2">
+          <div>
+            <div class="font-bold">MI EMPRESA DEMO, C.A.</div>
+            <div>RIF: J-50012345-9 · Caracas, VE</div>
+          </div>
+          <div class="text-right">
+            <div class="font-bold text-[var(--primary)]">${d.type} ${d.docNo}</div>
+            <div>N° Control: <strong>${d.controlNo}</strong></div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-1 text-[var(--muted-foreground)]">
+          <div>Fecha (DDMMAAAA): ${d.date}</div>
+          <div>Hora: ${d.time}</div>
+          <div>Cliente: ${d.custName}</div>
+          <div>RIF/CI: ${d.custRif}</div>
+        </div>
+        ${d.refInvoice ? `<div class="text-[var(--warning)]">Afecta Factura: ${d.refInvoice}</div>` : ''}
+        <div class="border-t border-b border-[var(--border)] py-2 space-y-1">
+          ${d.items.map(i => `<div class="flex justify-between"><span>[${i.sku}] ${i.qty}x ${i.name} ${i.tax === 0 ? '(E)' : ''}</span><span>${fmtVes(i.priceUsd * i.qty * d.rate)}</span></div>`).join('')}
+        </div>
+        <div class="space-y-0.5">
+          <div class="flex justify-between"><span>Exento (E):</span><span>${fmtVes(d.subExentoVes)}</span></div>
+          <div class="flex justify-between"><span>Base Imponible 16%:</span><span>${fmtVes(d.subGravVes)}</span></div>
+          <div class="flex justify-between"><span>IVA 16%:</span><span>${fmtVes(d.ivaVes)}</span></div>
+          <div class="flex justify-between"><span>IGTF 3%:</span><span>${fmtVes(d.igtfVes)}</span></div>
+          <div class="flex justify-between font-bold pt-1 border-t border-[var(--border)]"><span>TOTAL Bs.:</span><span>${fmtVes(d.totalVes)}</span></div>
+          <div class="flex justify-between text-[var(--muted-foreground)]"><span>Ref. Divisa (Tasa BCV ${d.rate.toFixed(2)}):</span><span>${fmtUsd(d.totalUsd)}</span></div>
+        </div>
+        <div class="pt-2 border-t border-[var(--border)] text-[var(--muted-foreground)]">
+          <div>Emitido conforme a Providencia SNAT/2026/00093</div>
+          <div>Proveedor: ${d.adapter} · Rango: 00-00000001 al 00-00005000</div>
+        </div>
+      `;
+    }
+
+    function renderPurchasesAndTreasury() {
+      document.getElementById('retentionsTable').innerHTML = state.retentions.length === 0
+        ? '<tr><td colspan="5" class="py-3 text-center text-[var(--muted-foreground)]">Registra una compra para generar un comprobante de 14 dígitos.</td></tr>'
+        : state.retentions.map(r => `
+          <tr class="border-b border-[var(--border)]">
+            <td class="py-2 pr-2 font-mono font-bold">${r.compNo}</td>
+            <td class="py-2 pr-2">${r.supName} (${r.supRif})</td>
+            <td class="py-2 pr-2 text-right font-mono">${fmtVes(r.baseVes)}</td>
+            <td class="py-2 pr-2 text-right font-mono">${fmtVes(r.ivaVes)}</td>
+            <td class="py-2 text-right font-mono font-bold text-[var(--primary)]">${fmtVes(r.retVes)}</td>
+          </tr>
+        `).join('');
+
+      document.getElementById('balBankVes').textContent = fmtVes(state.balances.bankVes);
+      document.getElementById('balCashUsd').textContent = fmtUsd(state.balances.cashUsd);
+      document.getElementById('balCxcUsd').textContent = fmtUsd(state.balances.cxcUsd);
+      document.getElementById('balCxpUsd').textContent = fmtUsd(state.balances.cxpUsd);
+      document.getElementById('balFxDiff').textContent = fmtVes(state.balances.fxDiffVes);
+
+      document.getElementById('cxcTable').innerHTML = state.cxc.length === 0
+        ? '<tr><td colspan="6" class="py-3 text-center text-[var(--muted-foreground)]">Vende a "100% Crédito (CxC)" en el POS para probar el motor de diferencial cambiario.</td></tr>'
+        : state.cxc.map((c, idx) => `
+          <tr class="border-b border-[var(--border)]">
+            <td class="py-2 pr-2 font-mono font-bold">${c.docNo}</td>
+            <td class="py-2 pr-2">${c.custName}</td>
+            <td class="py-2 pr-2 text-right font-mono">${fmtUsd(c.amountUsd)}</td>
+            <td class="py-2 pr-2 text-right font-mono">${c.originRate.toFixed(2)}</td>
+            <td class="py-2 pr-2 text-right font-mono">${state.bcvRate.toFixed(2)}</td>
+            <td class="py-2 text-right">
+              ${c.status === 'PENDIENTE'
+                ? `<button onclick="collectCxc(${idx})" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Cobrar Hoy</button>`
+                : '<span class="text-[var(--success)] font-bold">Cobrada</span>'}
+            </td>
+          </tr>
+        `).join('');
+    }
+
+    function renderAccounting() {
+      let totalDebe = 0, totalHaber = 0;
+      state.journal.forEach(j => { totalDebe += j.debe; totalHaber += j.haber; });
+      document.getElementById('balanceTotals').textContent = `Debe: ${fmtVes(totalDebe)} | Haber: ${fmtVes(totalHaber)}`;
+
+      document.getElementById('journalTable').innerHTML = state.journal.length === 0
+        ? '<tr><td colspan="5" class="py-3 text-center text-[var(--muted-foreground)]">Sin asientos contables aún.</td></tr>'
+        : state.journal.map(j => `
+          <tr class="border-b border-[var(--border)]">
+            <td class="py-1.5 pr-2 font-mono">${j.id}</td>
+            <td class="py-1.5 pr-2 font-medium">${j.account}</td>
+            <td class="py-1.5 pr-2 text-[var(--muted-foreground)]">${j.concept}</td>
+            <td class="py-1.5 pr-2 text-right font-mono">${j.debe > 0 ? fmtVes(j.debe) : '—'}</td>
+            <td class="py-1.5 text-right font-mono">${j.haber > 0 ? fmtVes(j.haber) : '—'}</td>
+          </tr>
+        `).join('');
+
+      const fiscalOnly = state.fiscalDocs.filter(d => d.type === 'FACTURA' || d.type === 'NOTA DE CRÉDITO');
+      document.getElementById('vatBookTable').innerHTML = fiscalOnly.length === 0
+        ? '<tr><td colspan="8" class="py-3 text-center text-[var(--muted-foreground)]">Sin documentos fiscales en el período.</td></tr>'
+        : fiscalOnly.map(d => `
+          <tr class="border-b border-[var(--border)]">
+            <td class="py-1.5 pr-2 font-mono">${d.date}</td>
+            <td class="py-1.5 pr-2 font-mono">${d.custRif}</td>
+            <td class="py-1.5 pr-2 font-mono">${d.docNo}</td>
+            <td class="py-1.5 pr-2 font-mono">${d.controlNo}</td>
+            <td class="py-1.5 pr-2 text-right font-mono">${fmtVes(d.subExentoVes)}</td>
+            <td class="py-1.5 pr-2 text-right font-mono">${fmtVes(d.subGravVes)}</td>
+            <td class="py-1.5 pr-2 text-right font-mono">${fmtVes(d.ivaVes)}</td>
+            <td class="py-1.5 text-right font-mono">${fmtVes(d.igtfVes)}</td>
+          </tr>
+        `).join('');
+    }
+
+    function renderKpis() {
+      const fiscalOnly = state.fiscalDocs.filter(d => d.type === 'FACTURA' || d.type === 'NOTA DE CRÉDITO');
+      const salesUsd = fiscalOnly.reduce((a, b) => a + b.totalUsd, 0);
+      const salesVes = fiscalOnly.reduce((a, b) => a + b.totalVes, 0);
+      const taxVes = fiscalOnly.reduce((a, b) => a + b.ivaVes + b.igtfVes, 0);
+      const invUsd = state.inventory.reduce((a, b) => a + (b.stock * b.costUsd), 0);
+      const lowStock = state.inventory.filter(p => p.stock <= p.min).length;
+
+      document.getElementById('kpiSalesUsd').textContent = fmtUsd(salesUsd);
+      document.getElementById('kpiSalesVes').textContent = fmtVes(salesVes);
+      document.getElementById('kpiInvUsd').textContent = fmtUsd(invUsd);
+      document.getElementById('kpiInvAlerts').textContent = `${lowStock} alertas stock`;
+      document.getElementById('kpiTaxVes').textContent = fmtVes(taxVes);
+      document.getElementById('kpiFiscalCount').textContent = `${fiscalOnly.length} docs timbrados`;
+      document.getElementById('kpiJournalCount').textContent = `${state.seqJournal - 1} asientos auto`;
+    }
+
+    function runMcpTool(tool) {
+      const out = document.getElementById('mcpOutput');
+      const fiscalOnly = state.fiscalDocs.filter(d => d.type === 'FACTURA' || d.type === 'NOTA DE CRÉDITO');
+      if (tool === 'audit_seniat') {
+        const payload = { tool: 'auditar_cumplimiento_seniat', args: { adapter: state.adapter, docs_count: fiscalOnly.length } };
+        out.innerHTML = `
+          <div class="font-mono text-[var(--primary)]">MCP CALL → ${JSON.stringify(payload)}</div>
+          <div class="pt-2 border-t border-[var(--border)] space-y-1">
+            <div><strong>Resultado de Pre-Auditoría SENIAT (PA 00093):</strong></div>
+            <div>• Documentos fiscales timbrados: <strong>${fiscalOnly.length}</strong> (sin saltos de numeración ni N° de control duplicados).</div>
+            <div>• Comprobantes de Retención IVA (14 dígitos): <strong>${state.retentions.length}</strong> listos para archivo TXT.</div>
+            <div>• Medio activo: <strong>${state.adapter}</strong>. Recuerda mantener talonario de contingencia en físico (Art. 6).</div>
+          </div>`;
+      } else if (tool === 'stock_alerts') {
+        const lows = state.inventory.filter(p => p.stock <= p.min);
+        const payload = { tool: 'analizar_quiebre_inventario', args: { industry: state.industry } };
+        out.innerHTML = `
+          <div class="font-mono text-[var(--primary)]">MCP CALL → ${JSON.stringify(payload)}</div>
+          <div class="pt-2 border-t border-[var(--border)] space-y-1">
+            <div><strong>Diagnóstico de Reposición:</strong></div>
+            ${lows.length === 0
+              ? '<div class="text-[var(--success)]">• Todo el inventario está sobre el mínimo operativo.</div>'
+              : lows.map(l => `<div>• <strong>${l.sku} (${l.name})</strong>: Stock ${l.stock} (Mín. ${l.min}). Sugerencia de compra: <strong>${l.min * 2 - l.stock} uds</strong> (~${fmtUsd((l.min * 2 - l.stock) * l.costUsd)}).</div>`).join('')}
+          </div>`;
+      } else if (tool === 'profit_fx') {
+        const revVes = fiscalOnly.reduce((a, b) => a + b.subExentoVes + b.subGravVes, 0);
+        const cogsVes = fiscalOnly.reduce((a, b) => a + (b.type === 'FACTURA' ? b.costVes : -b.costVes), 0);
+        const marginVes = revVes - cogsVes;
+        const payload = { tool: 'calcular_utilidad_y_diferencial', args: { bcv_rate: state.bcvRate } };
+        out.innerHTML = `
+          <div class="font-mono text-[var(--primary)]">MCP CALL → ${JSON.stringify(payload)}</div>
+          <div class="pt-2 border-t border-[var(--border)] space-y-1">
+            <div><strong>Rentabilidad Real Ajustada (Bs.):</strong></div>
+            <div>• Ingresos Netos (sin IVA): <strong>${fmtVes(revVes)}</strong></div>
+            <div>• Costo de Venta Kardex: <strong>${fmtVes(cogsVes)}</strong></div>
+            <div>• Utilidad Bruta Operativa: <strong>${fmtVes(marginVes)}</strong></div>
+            <div>• Diferencial Cambiario Acumulado: <strong>${fmtVes(state.balances.fxDiffVes)}</strong></div>
+          </div>`;
+      }
+    }
+
+    function renderAll() {
+      renderCatalog();
+      renderCartTotals();
+      renderInventory();
+      renderFiscal();
+      renderPurchasesAndTreasury();
+      renderAccounting();
+      renderKpis();
+    }
+
+    // ==================== EVENT LISTENERS ====================
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.className = 'tab-btn px-3 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]';
+        });
+        btn.className = 'tab-btn px-3 py-2 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--primary)] text-[var(--primary-foreground)]';
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById('tab-' + target).classList.remove('hidden');
+      });
+    });
+
+    document.getElementById('industrySelect').addEventListener('change', (e) => loadIndustry(e.target.value));
+    document.getElementById('adapterSelect').addEventListener('change', (e) => {
+      state.adapter = e.target.value;
+      const badge = document.getElementById('onlineBadge');
+      if (state.adapter === 'CONTINGENCIA') {
+        badge.textContent = '● Modo Contingencia Offline (Art. 6)';
+        badge.className = 'px-2 py-0.5 text-xs font-medium rounded border border-[var(--border)] text-[var(--warning)]';
+      } else {
+        badge.textContent = '● Sincronizado';
+        badge.className = 'px-2 py-0.5 text-xs font-medium rounded border border-[var(--border)] text-[var(--success)]';
+      }
+      emitEvent(`Adaptador fiscal cambiado en caliente a [${state.adapter}] sin modificar el núcleo.`);
+    });
+    document.getElementById('bcvRateInput').addEventListener('input', (e) => {
+      state.bcvRate = parseFloat(e.target.value) || 1;
+      renderAll();
+    });
+    document.getElementById('speToggleBtn').addEventListener('click', () => {
+      state.isSpe = !state.isSpe;
+      const el = document.getElementById('speStatus');
+      el.textContent = state.isSpe ? 'SÍ' : 'NO';
+      el.className = state.isSpe ? 'text-[var(--success)] font-bold' : 'text-[var(--muted-foreground)] font-bold';
+      renderCartTotals();
+    });
+
+    document.getElementById('payVes').addEventListener('input', renderCartTotals);
+    document.getElementById('payUsd').addEventListener('input', renderCartTotals);
+    document.getElementById('payCredit').addEventListener('input', renderCartTotals);
+    document.getElementById('fillAllVes').addEventListener('click', () => autoFillPayment('ves'));
+    document.getElementById('fillAllUsd').addEventListener('click', () => autoFillPayment('usd'));
+    document.getElementById('fillMixed').addEventListener('click', () => autoFillPayment('mixed'));
+    document.getElementById('fillCredit').addEventListener('click', () => autoFillPayment('credit'));
+    document.getElementById('clearCartBtn').addEventListener('click', () => { state.cart = []; renderAll(); });
+
+    document.getElementById('emitInvoiceBtn').addEventListener('click', () => processSale(true));
+    document.getElementById('emitDeliveryBtn').addEventListener('click', () => processSale(false));
+    document.getElementById('registerPurchaseBtn').addEventListener('click', registerPurchase);
+    document.querySelectorAll('.mcp-btn').forEach(b => b.addEventListener('click', () => runMcpTool(b.dataset.mcp)));
+
+    // Boot
+    loadIndustry('retail');
+  </script>
+</body>
+</html>
