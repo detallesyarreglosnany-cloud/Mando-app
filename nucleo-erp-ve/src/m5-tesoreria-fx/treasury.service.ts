@@ -46,6 +46,8 @@ export class TreasuryFxModule {
   public fxDifferentialAccumVes = 0;
   public readonly receivables: ReceivableCxc[] = [];
   public readonly cashClosings: DailyCashClosingReport[] = [];
+  public readonly customerWallets = new Map<string, { rif: string; name: string; balanceUsd: number }>();
+  public readonly walletHistory: Array<{ timestamp: string; rif: string; type: 'CREDIT_CHANGE' | 'REDEEM_POS'; amountUsd: number; ref: string }> = [];
   private seqClose = 1;
 
   public dailyBreakdown: PaymentBreakdown = {
@@ -199,5 +201,62 @@ export class TreasuryFxModule {
 
   recordPayable(netPayableUsd: number): void {
     this.cxpUsd += netPayableUsd;
+  }
+
+  /**
+   * Billetera de Vuelto / Saldo a Favor (Venezuela):
+   * Guarda el vuelto en divisas ($1-$5) a favor del cliente por RIF/CI y dispara evento contable VEN-NIF.
+   */
+  async creditCustomerWallet(params: {
+    rif: string;
+    name: string;
+    amountUsd: number;
+    bcvRate: number;
+    refDoc: string;
+  }): Promise<number> {
+    if (params.amountUsd <= 0) throw new Error('[M5-Billetera] Monto debe ser mayor a 0.');
+    const cur = this.customerWallets.get(params.rif) ?? { rif: params.rif, name: params.name, balanceUsd: 0 };
+    cur.balanceUsd = Number((cur.balanceUsd + params.amountUsd).toFixed(2));
+    this.customerWallets.set(params.rif, cur);
+    this.cashUsd += params.amountUsd;
+    this.walletHistory.unshift({
+      timestamp: new Date().toISOString(),
+      rif: params.rif,
+      type: 'CREDIT_CHANGE',
+      amountUsd: params.amountUsd,
+      ref: params.refDoc,
+    });
+    await this.bus.publish(
+      'treasury.wallet.credited',
+      { ...params, newBalanceUsd: cur.balanceUsd },
+      `[M5-BILLETERA] Vuelto $${params.amountUsd.toFixed(2)} abonado a ${params.name} (${params.rif}) → Saldo: $${cur.balanceUsd.toFixed(2)}`
+    );
+    return cur.balanceUsd;
+  }
+
+  async redeemCustomerWallet(params: {
+    rif: string;
+    amountUsd: number;
+    bcvRate: number;
+    refDoc: string;
+  }): Promise<number> {
+    const cur = this.customerWallets.get(params.rif);
+    if (!cur || cur.balanceUsd < params.amountUsd) {
+      throw new Error(`[M5-Billetera] Saldo insuficiente para ${params.rif}.`);
+    }
+    cur.balanceUsd = Number((cur.balanceUsd - params.amountUsd).toFixed(2));
+    this.walletHistory.unshift({
+      timestamp: new Date().toISOString(),
+      rif: params.rif,
+      type: 'REDEEM_POS',
+      amountUsd: -params.amountUsd,
+      ref: params.refDoc,
+    });
+    await this.bus.publish(
+      'treasury.wallet.redeemed',
+      { ...params, remainingBalanceUsd: cur.balanceUsd },
+      `[M5-BILLETERA] Canje de saldo $${params.amountUsd.toFixed(2)} por ${cur.name} en ${params.refDoc}`
+    );
+    return cur.balanceUsd;
   }
 }

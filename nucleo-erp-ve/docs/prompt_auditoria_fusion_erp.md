@@ -75,11 +75,21 @@ Tu misión es **auditar este repositorio existente** y compararlo contra la arqu
     - **Motor de Aprobaciones Jerárquicas** por monto/acción (Compras, Notas de Crédito, Descuentos, Mermas) y **Centros de Costo** para P&G por sucursal/departamento.
     - **Comisiones automáticas** calculadas únicamente sobre facturas efectivamente cobradas en Tesorería (M5) e inyectadas a Nómina (M7).
 
+12. **Módulo 12 · Marketing, Campañas Publicitarias, Promotores/Influencers & ROI Real**
+    - Control financiero de pauta (Meta/TikTok/Google Ads) y pagos/comisiones a promotores por código de referido.
+    - **Canje de Mercancía (Barter):** descuenta del Inventario (M1) al costo Kardex y contabiliza como *Gasto de Publicidad* en VEN-NIF (M6) sin inflar ventas falsas.
+    - Cálculo en vivo de **ROAS, CAC y Utilidad Neta Real** por campaña.
+
+13. **Módulo 13 (SuperAdmin / DevOps) · Salud del Sistema, Anti-Duplicados y Reporte de Fallas In-App**
+    - **Panel de Salud SuperAdmin:** monitoreo de servicios, backups SHA-256, Feature Flags SaaS por empresa y **Idempotencia estricta** (bloqueo de dobles clics / facturas duplicadas).
+    - **Botón Global "Reportar Falla" (2 clics desde cualquier rol):** captura automáticamente módulo actual, usuario/rol, tasas BCV USD/EUR, últimos eventos del Event Bus y estado online/offline.
+    - **Centro de Alertas Activas con Deep-Links** (badges por módulo y botón directo al descuadre) + **Cron BCV Inteligente** (Lunes–Viernes 5:40–7:00 PM VET con push automático sin recarga manual) + **Cierre de Caja Venezolano completo** (Punto de Venta, Pago Móvil, Efectivo Bs/USD/EUR, Zelle, Binance, Cashea) y **Billetera de Vuelto / Saldo a Favor** (cuenta VEN-NIF `2.1.07`).
+
 ---
 
 ## FORMATO DE TU RESPUESTA
 1. **Resumen del estado actual de mi proyecto** (stack detectado, arquitectura actual y fortalezas).
-2. **Tabla de Matriz de Brechas (Gap Analysis)** evaluando Capa 0 + Módulos 1 al 11 (Core + Enterprise).
-3. **Lista priorizada de módulos nuevos y mejoras** que me recomiendas agregar (separando: Crítico Fiscal SENIAT, Crítico Administrativo/Contable, y Automatización Enterprise 20+ empleados).
+2. **Tabla de Matriz de Brechas (Gap Analysis)** evaluando Capa 0 + Módulos 1 al 13 (Core + Enterprise + DevOps/Marketing).
+3. **Lista priorizada de módulos nuevos y mejoras** que me recomiendas agregar (separando: Crítico Fiscal SENIAT, Administrativo/Caja VE, Automatización Enterprise 20+ empleados, y Marketing/Salud SuperAdmin).
 4. **Plan de implementación incremental (Fase 1, Fase 2, Fase 3)** con los archivos exactos que crearías o adaptarías, listo para que yo te diga "Adelante con la Fase 1".
 ````

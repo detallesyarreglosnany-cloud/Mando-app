@@ -312,3 +312,94 @@ CREATE TABLE sales_commissions (
   status VARCHAR(20) NOT NULL DEFAULT 'ACCRUED', -- ACCRUED | PAID_IN_PAYROLL
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- ============================================================================
+-- MÓDULO 12 (MARKETING/ROI), MÓDULO 13 (SALUD SUPERADMIN/BUGS) Y BILLETERA VUELTO
+-- ============================================================================
+
+-- ---------- BILLETERA DE VUELTO / SALDO A FAVOR DEL CLIENTE (VENEZUELA) ----------
+CREATE TABLE customer_wallets (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL REFERENCES tenants(id),
+  customer_rif VARCHAR(20) NOT NULL,
+  customer_name VARCHAR(200) NOT NULL,
+  balance_usd NUMERIC(14,2) NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (tenant_id, customer_rif)
+);
+
+CREATE TABLE wallet_transactions (
+  id BIGSERIAL PRIMARY KEY,
+  tenant_id UUID NOT NULL REFERENCES tenants(id),
+  wallet_id UUID NOT NULL REFERENCES customer_wallets(id),
+  tx_type VARCHAR(20) NOT NULL, -- CREDIT_CHANGE | CREDIT_NC | REDEEM_POS
+  amount_usd NUMERIC(14,2) NOT NULL,
+  bcv_rate NUMERIC(14,4) NOT NULL,
+  reference_doc VARCHAR(60) NOT NULL,
+  note TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ---------- M12: CAMPAÑAS PUBLICITARIAS, PROMOTORES/INFLUENCERS & ROI ----------
+CREATE TABLE marketing_campaigns (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL REFERENCES tenants(id),
+  cost_center_id UUID REFERENCES cost_centers(id),
+  code VARCHAR(30) NOT NULL, -- Ej: IG-NAVIDAD, TIKTOK-ENE
+  name VARCHAR(150) NOT NULL,
+  channel VARCHAR(40) NOT NULL, -- META_ADS | TIKTOK_ADS | GOOGLE_ADS | INFLUENCER | POP
+  budget_usd NUMERIC(14,2) NOT NULL DEFAULT 0,
+  spent_usd NUMERIC(14,2) NOT NULL DEFAULT 0,
+  attributed_orders INT NOT NULL DEFAULT 0,
+  attributed_revenue_usd NUMERIC(14,2) NOT NULL DEFAULT 0,
+  attributed_cogs_usd NUMERIC(14,2) NOT NULL DEFAULT 0,
+  status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (tenant_id, code)
+);
+
+CREATE TABLE promoters_influencers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL REFERENCES tenants(id),
+  full_name VARCHAR(150) NOT NULL,
+  referral_code VARCHAR(30) NOT NULL, -- Ej: INF-MARIA10
+  compensation_type VARCHAR(20) NOT NULL, -- FIXED_FEE | BARTER_CANJE | COMMISSION
+  commission_pct NUMERIC(5,2) NOT NULL DEFAULT 0,
+  accrued_payout_usd NUMERIC(14,2) NOT NULL DEFAULT 0,
+  barter_cost_usd NUMERIC(14,2) NOT NULL DEFAULT 0,
+  UNIQUE (tenant_id, referral_code)
+);
+
+-- ---------- M13: SALUD SUPERADMIN, IDEMPOTENCIA (ANTI-DUPLICADOS) Y BUGS IN-APP ----------
+CREATE TABLE idempotency_keys (
+  tenant_id UUID NOT NULL REFERENCES tenants(id),
+  idempotency_key VARCHAR(120) NOT NULL,
+  operation VARCHAR(60) NOT NULL,
+  result_ref VARCHAR(80),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (tenant_id, idempotency_key)
+);
+
+CREATE TABLE backup_logs (
+  id BIGSERIAL PRIMARY KEY,
+  tenant_id UUID REFERENCES tenants(id),
+  backup_type VARCHAR(20) NOT NULL DEFAULT 'AUTO_HOURLY',
+  size_mb NUMERIC(10,2) NOT NULL,
+  checksum_sha256 CHAR(64) NOT NULL,
+  status VARCHAR(20) NOT NULL, -- SUCCESS | FAILED
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE in_app_bug_reports (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL REFERENCES tenants(id),
+  reporter_employee_id UUID REFERENCES employees(id),
+  reporter_role VARCHAR(60) NOT NULL,
+  module_tab VARCHAR(40) NOT NULL,
+  category VARCHAR(50) NOT NULL, -- FORMULA_ERROR | APP_FROZEN | BCV_NOT_UPDATED | DUPLICATE | FISCAL_ERROR | SHIFT_QR_ERROR | OTHER
+  description TEXT,
+  auto_context_json JSONB NOT NULL, -- Tasa BCV, último evento Event Bus, online/offline, errores consola
+  status VARCHAR(20) NOT NULL DEFAULT 'OPEN', -- OPEN | INVESTIGATING | RESOLVED
+  resolved_by VARCHAR(80),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

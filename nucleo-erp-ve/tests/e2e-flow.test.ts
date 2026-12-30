@@ -193,16 +193,86 @@ async function runE2ETest() {
   const activeAlerts = erp.alerts.evaluateAll();
   assert.ok(activeAlerts.some((a) => a.moduleTab === 'treasury' && a.severity === 'CRITICAL'), 'Debe emitir alerta crítica de descuadre de caja');
 
-  // 9. MCP Enterprise: Parte Diario + Reasignación Inteligente + Cuadre VEN-NIF
+  // 9. M12 Marketing, Campañas, Canje Influencer (descuenta stock + VEN-NIF) y ROAS/CAC
+  await erp.marketing.createCampaign({
+    code: 'IG-NAV26',
+    name: 'Campaña Navidad Instagram',
+    channel: 'META_ADS',
+    budgetUsd: 200,
+    initialSpendUsd: 80,
+    bcvRate: 55.0,
+  });
+  erp.marketing.registerPromoter({
+    fullName: 'María Influencer',
+    referralCode: 'INF-MARIA10',
+    compensationType: 'COMMISSION',
+    commissionPct: 5,
+  });
+  const barterCost = await erp.marketing.recordInfluencerBarter({
+    referralCode: 'INF-MARIA10',
+    campaignCode: 'IG-NAV26',
+    sku: 'RET-TECLADO',
+    quantity: 1,
+    bcvRate: 55.0,
+  });
+  assert.ok(barterCost > 0, 'Canje debe descontar inventario al costo Kardex');
+  await erp.marketing.attributeSale({
+    campaignCode: 'IG-NAV26',
+    referralCode: 'INF-MARIA10',
+    revenueUsd: 350,
+    cogsUsd: 160,
+  });
+  const roi = erp.marketing.getCampaignMetrics('IG-NAV26');
+  assert.ok(roi.roas > 1 && roi.netProfitUsd > 0, 'Campaña debe calcular ROAS y Utilidad Neta Real');
+
+  // 10. Billetera de Vuelto / Saldo a Favor (Venezuela: sin sencillo de $1-$5)
+  const bal1 = await erp.treasury.creditCustomerWallet({
+    rif: 'V-19876543',
+    name: 'Carlos Pérez',
+    amountUsd: 2.5,
+    bcvRate: 55.0,
+    refDoc: 'FAC-000001',
+  });
+  assert.equal(bal1, 2.5);
+  const bal2 = await erp.treasury.redeemCustomerWallet({
+    rif: 'V-19876543',
+    amountUsd: 1.5,
+    bcvRate: 55.0,
+    refDoc: 'FAC-000004',
+  });
+  assert.equal(bal2, 1.0);
+
+  // 11. M13 Salud SuperAdmin: Anti-Duplicados (Idempotencia), Backup y Reporte de Falla In-App
+  const g1 = await erp.health.guardIdempotency('SALE-KEY-999', 'emit_invoice');
+  const g2 = await erp.health.guardIdempotency('SALE-KEY-999', 'emit_invoice');
+  assert.equal(g1.allowed, true);
+  assert.equal(g2.allowed, false, 'Idempotencia debe bloquear doble clic / duplicado');
+  await erp.health.runBackup(18.4, false);
+  const bug = await erp.health.submitBugReport({
+    reporterName: 'Luis Rodríguez',
+    reporterRole: 'CAJERO',
+    moduleTab: 'pos',
+    category: 'BCV_NOT_UPDATED',
+    description: 'No cambió la tasa BCV en la caja 2',
+    bcvUsdVes: erp.bcvRates.current.usdVes,
+    bcvEurVes: erp.bcvRates.current.eurVes,
+  });
+  assert.ok(bug.autoContext.lastEvents.length > 0, 'Reporte de falla debe capturar contexto automático');
+
+  const finalAlerts = erp.alerts.evaluateAll();
+  assert.ok(finalAlerts.some((a) => a.moduleTab === 'health'), 'Bug abierto debe generar alerta en Salud SuperAdmin');
+
+  // 12. MCP Enterprise: Parte Diario + Reasignación Inteligente + Cuadre VEN-NIF
   const dailyBrief = erp.mcp.callTool('parte_diario_gerencia');
   const replacement = erp.mcp.callTool('reasignar_turno_ausente', { absentEmployeeId: 'EMP-01' });
   const trial = erp.accounting.getTrialBalanceTotals();
   assert.equal(trial.isBalanced, true, 'La contabilidad VEN-NIF debe cuadrar al centavo');
   assert.ok((replacement as any).availableCandidates.some((c: any) => c.employeeId === 'EMP-03'));
 
-  console.log('✅ PRUEBA E2E ENTERPRISE + CAJA VE + ALERTAS COMPLETADA CON ÉXITO');
-  console.log('🚨 Alertas Activas detectadas:', activeAlerts.map((a) => `[${a.severity}] ${a.title} → ${a.moduleTab}`));
-  console.log('📋 Parte Diario MCP Gerencia:', dailyBrief);
+  console.log('✅ PRUEBA E2E COMPLETA (13 MÓDULOS + BILLETERA + SALUD) EXITOSA');
+  console.log('📣 ROI Campaña IG-NAV26:', { roas: roi.roas, cacUsd: roi.cacUsd, netProfitUsd: roi.netProfitUsd });
+  console.log('🏥 Salud SuperAdmin:', erp.health.getSystemHealthSummary());
+  console.log('🚨 Alertas Activas:', finalAlerts.map((a) => `[${a.severity}] ${a.title} → ${a.moduleTab}`));
   console.log('⚖️  Cuadre VEN-NIF:', {
     asientos: erp.accounting.journal.length,
     totalDebeVes: trial.totalDebitVes.toFixed(2),

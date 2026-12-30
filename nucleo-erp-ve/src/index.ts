@@ -13,11 +13,13 @@ import { PayrollLotttModule } from './m7-nomina-lottt/payroll.service.ts';
 import { ErpMcpServer } from './m8-mcp-ia/mcp-tools.service.ts';
 import { AttendanceShiftsModule } from './m10-turnos-asistencia/attendance.service.ts';
 import { OperationsSlaApprovalsModule } from './m11-tareas-sla-aprobaciones/operations.service.ts';
+import { MarketingRoiModule } from './m12-marketing-roi/marketing.service.ts';
+import { SystemHealthSuperAdminModule } from './m13-salud-superadmin/health.service.ts';
 
 /**
- * NúcleoERP VE — Contenedor Modular Enterprise.
- * Incluye Motor de Alertas Activas con Deep-Links, Cron BCV Inteligente (USD/EUR),
- * Cierre de Caja Venezolano completo y sincronización por Event Bus.
+ * NúcleoERP VE — Suite Enterprise Completa (13 Módulos Sincronizados).
+ * Incluye Marketing/ROI (M12), Salud SuperAdmin + Reporte de Fallas In-App (M13)
+ * y Billetera de Vuelto / Saldo a Favor del Cliente.
  */
 export class NucleoErpKernel {
   public readonly bus: ErpEventBus;
@@ -31,6 +33,8 @@ export class NucleoErpKernel {
   public readonly payroll: PayrollLotttModule;
   public readonly attendance: AttendanceShiftsModule;
   public readonly operations: OperationsSlaApprovalsModule;
+  public readonly marketing: MarketingRoiModule;
+  public readonly health: SystemHealthSuperAdminModule;
   public readonly alerts: ActiveAlertsEngine;
   public readonly mcp: ErpMcpServer;
 
@@ -59,13 +63,16 @@ export class NucleoErpKernel {
     this.payroll = new PayrollLotttModule(this.accounting);
     this.attendance = new AttendanceShiftsModule(this.bus);
     this.operations = new OperationsSlaApprovalsModule(this.bus);
+    this.marketing = new MarketingRoiModule(this.bus, this.inventory, this.accounting);
+    this.health = new SystemHealthSuperAdminModule(this.bus);
     this.alerts = new ActiveAlertsEngine(
       this.inventory,
       this.fiscal,
       this.treasury,
       this.accounting,
       this.attendance,
-      this.operations
+      this.operations,
+      this.health
     );
     this.mcp = new ErpMcpServer(
       this.inventory,
@@ -77,24 +84,17 @@ export class NucleoErpKernel {
       this.operations
     );
 
-    // 1. Al fichar entrada de turno (M10) → generar checklist automático y conteo cíclico ABC (M11)
+    // 1. Al fichar entrada (M10) → Checklist automático y conteo cíclico ABC (M11)
     this.bus.on('attendance.shift.started', async ({ shift }) => {
-      await this.operations.generateShiftChecklist(
-        shift.employeeId,
-        shift.role,
-        shift.costCenter,
-        shift.shiftId
-      );
+      await this.operations.generateShiftChecklist(shift.employeeId, shift.role, shift.costCenter, shift.shiftId);
     });
 
-    // 2. Al cerrar turno (M10) → acumular recargos LOTTT (extras/nocturno/feriado) directo a Nómina (M7)
+    // 2. Al cerrar turno (M10) → Recargos LOTTT directo a Nómina (M7)
     this.bus.on('attendance.shift.closed', async ({ totalSurchargeVes }) => {
-      if (totalSurchargeVes > 0) {
-        this.payroll.accrueLotttSurcharge(totalSurchargeVes);
-      }
+      if (totalSurchargeVes > 0) this.payroll.accrueLotttSurcharge(totalSurchargeVes);
     });
 
-    // 3. Al confirmar venta (M2) → disparar Hand-off automático a Almacén (Picking/Despacho SLA en M11)
+    // 3. Al confirmar venta (M2) → Picking Hand-off en Almacén (M11)
     this.bus.on('sales.order.completed', async ({ seqNo, isFiscal }) => {
       if (isFiscal) {
         await this.operations.createTask({
@@ -108,7 +108,7 @@ export class NucleoErpKernel {
       }
     });
 
-    // 4. Al cobrar CxC (M5) → contabilizar Diferencial Cambiario (M6) + acumular comisión (2%) en Nómina (M7)
+    // 4. Al cobrar CxC (M5) → Diferencial Cambiario (M6) + Comisión 2% a Nómina (M7)
     this.bus.on('treasury.cxc.collected', async (evt) => {
       const lines = [
         { accountCode: '1.1.01', accountName: 'Banco Bs (Cobro CxC)', debitVes: evt.collectedVes, creditVes: 0 },
@@ -119,12 +119,25 @@ export class NucleoErpKernel {
       } else if (evt.fxDifferentialVes < 0) {
         lines.push({ accountCode: '5.2.01', accountName: 'Pérdida Diferencial Cambiario', debitVes: Math.abs(evt.fxDifferentialVes), creditVes: 0 });
       }
-      await this.accounting.postEntry(
-        `Cobro CxC ${evt.docNumber} + Dif. Cambiario`,
-        evt.docNumber,
-        lines
-      );
+      await this.accounting.postEntry(`Cobro CxC ${evt.docNumber} + Dif. Cambiario`, evt.docNumber, lines);
       this.payroll.accrueCollectedCommission(evt.collectedVes * 0.02);
+    });
+
+    // 5. Billetera de Vuelto / Saldo a Favor (M5 → M6 VEN-NIF)
+    this.bus.on('treasury.wallet.credited', async (evt) => {
+      const ves = evt.amountUsd * evt.bcvRate;
+      await this.accounting.postEntry(`Vuelto a Favor ${evt.name} (${evt.rif})`, evt.refDoc, [
+        { accountCode: '1.1.02', accountName: 'Caja Divisas USD (Excedente Vuelto)', debitVes: ves, creditVes: 0 },
+        { accountCode: '2.1.07', accountName: 'Anticipos / Saldo a Favor Clientes', debitVes: 0, creditVes: ves },
+      ]);
+    });
+
+    this.bus.on('treasury.wallet.redeemed', async (evt) => {
+      const ves = evt.amountUsd * evt.bcvRate;
+      await this.accounting.postEntry(`Canje Saldo a Favor (${evt.rif})`, evt.refDoc, [
+        { accountCode: '2.1.07', accountName: 'Anticipos / Saldo a Favor Clientes', debitVes: ves, creditVes: 0 },
+        { accountCode: '1.1.02', accountName: 'Caja Divisas USD (Compensación)', debitVes: 0, creditVes: ves },
+      ]);
     });
   }
 }
