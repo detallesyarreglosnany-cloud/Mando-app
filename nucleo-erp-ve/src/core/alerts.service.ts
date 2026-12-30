@@ -4,11 +4,12 @@ import { TreasuryFxModule } from '../m5-tesoreria-fx/treasury.service.ts';
 import { AccountingVenNifModule } from '../m6-contabilidad-vennif/accounting.service.ts';
 import { AttendanceShiftsModule } from '../m10-turnos-asistencia/attendance.service.ts';
 import { OperationsSlaApprovalsModule } from '../m11-tareas-sla-aprobaciones/operations.service.ts';
+import { SystemHealthSuperAdminModule } from '../m13-salud-superadmin/health.service.ts';
 
 export interface ActiveErpAlert {
   alertId: string;
   severity: 'CRITICAL' | 'WARNING';
-  moduleTab: 'inventory' | 'fiscal' | 'treasury' | 'accounting' | 'shifts' | 'ops';
+  moduleTab: 'inventory' | 'fiscal' | 'treasury' | 'accounting' | 'shifts' | 'ops' | 'health';
   targetEntityId: string;
   title: string;
   detail: string;
@@ -27,7 +28,8 @@ export class ActiveAlertsEngine {
     private readonly treasury: TreasuryFxModule,
     private readonly accounting: AccountingVenNifModule,
     private readonly attendance: AttendanceShiftsModule,
-    private readonly operations: OperationsSlaApprovalsModule
+    private readonly operations: OperationsSlaApprovalsModule,
+    private readonly health?: SystemHealthSuperAdminModule
   ) {}
 
   evaluateAll(): ActiveErpAlert[] {
@@ -123,6 +125,33 @@ export class ActiveAlertsEngine {
         detail: `Turno ${s.shiftType} en ${s.costCenter} aún pendiente de check-in QR/GPS.`,
         actionLabel: 'Ver turno / Suplente →',
       });
+    }
+
+    // 7. M13 Salud SuperAdmin: Reportes de Fallas In-App abiertos o Backup fallido
+    if (this.health) {
+      for (const bug of this.health.bugReports.filter((b) => b.status !== 'RESOLVED')) {
+        alerts.push({
+          alertId: `ALT-BUG-${bug.bugId}`,
+          severity: 'CRITICAL',
+          moduleTab: 'health',
+          targetEntityId: bug.bugId,
+          title: `Falla reportada (${bug.category}) en [${bug.moduleTab}]`,
+          detail: `Reportó ${bug.reporterName} (${bug.reporterRole}): "${bug.description}"`,
+          actionLabel: 'Diagnosticar →',
+        });
+      }
+      const lastBkp = this.health.backups[0];
+      if (lastBkp && lastBkp.status === 'FAILED') {
+        alerts.push({
+          alertId: `ALT-BKP-${lastBkp.backupId}`,
+          severity: 'CRITICAL',
+          moduleTab: 'health',
+          targetEntityId: lastBkp.backupId,
+          title: `Fallo en Respaldo Automático ${lastBkp.backupId}`,
+          detail: 'Verificar almacenamiento y ejecutar respaldo manual inmediato.',
+          actionLabel: 'Ver Salud →',
+        });
+      }
     }
 
     return alerts;
